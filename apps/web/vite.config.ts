@@ -1,13 +1,9 @@
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig } from "vite";
 
-export default defineConfig(({ mode }) => {
-	// Stable HTTPS dev domain served by the local Caddy reverse proxy.
-	// Lives only in the gitignored .env, never in tracked code.
-	const caddyDevHost = loadEnv(mode, process.cwd(), "").CADDY_DEV_HOST;
-
+export default defineConfig(() => {
 	return {
 		plugins: [
 			tailwindcss(),
@@ -21,14 +17,11 @@ export default defineConfig(({ mode }) => {
 			tsconfigPaths: true,
 		},
 		server: {
-			allowedHosts: caddyDevHost
-				? ["localhost", "127.0.0.1", caddyDevHost]
-				: undefined,
-			hmr: caddyDevHost
-				? { clientPort: 443, host: caddyDevHost, protocol: "wss" }
-				: undefined,
 			host: "127.0.0.1",
-			port: 3004,
+			// `porch run` leases the port and sets PORT; it also sets the allowed
+			// host through __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS. Without porch,
+			// the server is plain localhost.
+			port: Number(process.env.PORT) || 3004,
 			strictPort: true,
 		},
 	};
