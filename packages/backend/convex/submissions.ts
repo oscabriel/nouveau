@@ -5,7 +5,7 @@
 // state, and `rejected` is applied by hand to junk.
 
 import { RateLimiter } from "@convex-dev/rate-limiter";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 
 import { components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -27,6 +27,7 @@ import { probeAndStoreMode } from "./crawler";
 import { startCrawl } from "./crawlSources";
 import { crawlStatusValidator, getCrawlStatus, isCrawlRunning } from "./health";
 import { optionalUserId, requireUserId } from "./identity";
+import { assertWritable, isDemo } from "./readOnly";
 import { claimRoasterSlug, slugifyDomain } from "./slugs";
 import { sourceModeValidator } from "./sourceMode";
 import { ensureWatch } from "./watches";
@@ -125,6 +126,10 @@ export const submit = mutation({
 		url: v.string(),
 	},
 	handler: async (ctx, args) => {
+		assertWritable();
+		if (isDemo()) {
+			throw new ConvexError("The demo uses a fixed list of roasters.");
+		}
 		const userId = await requireUserId(ctx);
 		const shop = normalizeShopUrl(args.url);
 		const name = args.name.trim().slice(0, NAME_MAX);
@@ -244,6 +249,10 @@ const retryResult = v.union(
 export const retry = mutation({
 	args: { roasterId: v.id("roasters") },
 	handler: async (ctx, args) => {
+		assertWritable();
+		if (isDemo()) {
+			throw new ConvexError("The demo uses a fixed list of roasters.");
+		}
 		const userId = await requireUserId(ctx);
 		const roaster = await ctx.db.get(args.roasterId);
 		if (

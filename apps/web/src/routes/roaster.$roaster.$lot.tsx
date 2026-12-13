@@ -1,7 +1,6 @@
-import { useConvexAuth } from "@convex-dev/auth/react";
 import { api } from "@nouveau/backend/convex/_generated/api";
 import { createFileRoute, Link, getRouteApi } from "@tanstack/react-router";
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
@@ -18,6 +17,7 @@ import {
 } from "@/components/page";
 import { SaveButton } from "@/components/save-button";
 import { SignInCta } from "@/components/sign-in-cta";
+import { DEMO, READ_ONLY } from "@/lib/env";
 import { formatPrice } from "@/lib/format";
 import { bodyCell, headCell, ledeClass, navLinkClass } from "@/lib/ui";
 import { useDocumentTitle } from "@/lib/use-document-title";
@@ -27,6 +27,8 @@ const route = getRouteApi("/roaster/$roaster/$lot");
 
 export type LotPageData = FunctionReturnType<typeof api.lots.get>;
 type LotData = NonNullable<LotPageData>["lot"];
+
+const SHOW_SIGN_IN = !DEMO && !READ_ONLY;
 
 // A page read the client is still waiting on (ADR-0005). Past this the chip
 // goes quiet: the read failed or found nothing, and the lot is asked again
@@ -55,10 +57,18 @@ const FactList = ({ facts }: { facts: LotData["facts"] }) => (
 			return value === null ? null : (
 				<div className="contents" key={key}>
 					<dt className="label-caps text-foreground border-b py-3 pt-3.5">
-						{label}
+						{key === "producer" && facts.producers?.length
+							? "Producers"
+							: label}
 					</dt>
 					<dd className="border-b py-3 text-sm leading-snug md:text-[15px]">
-						{value}
+						{key === "producer" && facts.producers?.length
+							? facts.producers.map((name) => (
+									<span className="block" key={name}>
+										{name}
+									</span>
+								))
+							: value}
 					</dd>
 				</div>
 			);
@@ -68,12 +78,16 @@ const FactList = ({ facts }: { facts: LotData["facts"] }) => (
 
 /** Whether this look should ask the roaster's page for the lot's facts. */
 const wantsPageFacts = (lot: LotData, now: number): boolean =>
+	!DEMO &&
+	!READ_ONLY &&
 	lot.status === "current" &&
 	lot.thin &&
 	!lot.pageFactsKnown &&
 	(lot.pageFactsAt === null || now - lot.pageFactsAt > RETRY_WINDOW_MS);
 
 const isReading = (lot: LotData, now: number): boolean =>
+	!DEMO &&
+	!READ_ONLY &&
 	lot.thin &&
 	!lot.pageFactsKnown &&
 	lot.pageFactsAt !== null &&
@@ -82,7 +96,9 @@ const isReading = (lot: LotData, now: number): boolean =>
 /** One row of the size table: size, grind, price, stock, shop link. */
 const VariantRow = ({
 	variant,
+	showOption,
 }: {
+	showOption: boolean;
 	variant: NonNullable<LotData>["variants"][number];
 }) => {
 	const formatWeight = useFormatWeight();
@@ -93,11 +109,11 @@ const VariantRow = ({
 			<td className={`${bodyCell} tnum whitespace-nowrap`}>
 				{formatWeight(variant.grams) ?? "—"}
 			</td>
-			<td
-				className={`${bodyCell} text-muted-foreground hidden pr-4 sm:table-cell`}
-			>
-				{variant.grind ?? ""}
-			</td>
+			{showOption && (
+				<td className={`${bodyCell} text-muted-foreground pr-3`}>
+					{variant.grind}
+				</td>
+			)}
 			<td className={`${bodyCell} tnum whitespace-nowrap`}>
 				{formatPrice(variant.priceCents)}
 			</td>
@@ -134,37 +150,47 @@ const SizeTable = ({
 	variants,
 }: {
 	variants: NonNullable<LotData>["variants"];
-}) => (
-	<section aria-labelledby="sizes-heading" className="mt-16 md:mt-24">
-		<SectionHeading id="sizes-heading">Sizes</SectionHeading>
-		<table className="mt-6 w-full border-collapse">
-			<thead>
-				<tr className="border-b">
-					<th className={headCell} scope="col">
-						Size
-					</th>
-					<th className={`${headCell} hidden sm:table-cell`} scope="col">
-						Grind
-					</th>
-					<th className={headCell} scope="col">
-						Price
-					</th>
-					<th className={headCell} scope="col">
-						Stock
-					</th>
-					<th className={`${headCell} text-right`} scope="col">
-						<span className="sr-only">Buy</span>
-					</th>
-				</tr>
-			</thead>
-			<tbody>
-				{variants.map((variant) => (
-					<VariantRow key={variant.id} variant={variant} />
-				))}
-			</tbody>
-		</table>
-	</section>
-);
+}) => {
+	const showOption = variants.some((v) => v.grind !== null);
+	const packaged = variants.some((v) => v.grams === null && v.grind);
+	return (
+		<section aria-labelledby="sizes-heading" className="mt-16 md:mt-24">
+			<SectionHeading id="sizes-heading">Sizes</SectionHeading>
+			<table className="mt-6 w-full border-collapse">
+				<thead>
+					<tr className="border-b">
+						<th className={headCell} scope="col">
+							Size
+						</th>
+						{showOption && (
+							<th className={headCell} scope="col">
+								{packaged ? "Option" : "Grind"}
+							</th>
+						)}
+						<th className={headCell} scope="col">
+							Price
+						</th>
+						<th className={headCell} scope="col">
+							Stock
+						</th>
+						<th className={`${headCell} text-right`} scope="col">
+							<span className="sr-only">Buy</span>
+						</th>
+					</tr>
+				</thead>
+				<tbody>
+					{variants.map((variant) => (
+						<VariantRow
+							key={variant.id}
+							variant={variant}
+							showOption={showOption}
+						/>
+					))}
+				</tbody>
+			</table>
+		</section>
+	);
+};
 
 /**
  * The record above the tables: the title row with the page's controls, the
@@ -245,6 +271,15 @@ const LotDetail = ({
 							{lot.description}
 						</p>
 					)}
+					{DEMO && lot.pageFactsAt !== null && (
+						<Link
+							className="text-muted-foreground hover:text-foreground mt-6 inline-block text-sm underline underline-offset-4"
+							search={{ roaster: roaster.slug, lot: lot.handle }}
+							to="/nerd-stuff"
+						>
+							View extraction trace
+						</Link>
+					)}
 				</div>
 			</div>
 			{lot.variants.length > 0 && <SizeTable variants={lot.variants} />}
@@ -256,8 +291,9 @@ const LotComponent = () => {
 	const { roaster: roasterSlug, lot: handle } = route.useParams();
 	// The pair is whatever the URL holds; the query resolves bad ones to null.
 	const page = useQuery(api.lots.get, { lot: handle, roaster: roasterSlug });
-	const me = useQuery(api.users.getCurrentUser);
 	const { isAuthenticated } = useConvexAuth();
+	const signedIn = !READ_ONLY && isAuthenticated;
+	const me = useQuery(api.users.getCurrentUser, signedIn ? {} : "skip");
 	useDocumentTitle(page?.lot.name);
 	const [logging, setLogging] = useState(false);
 	const requestPageFacts = useMutation(api.pageFacts.request);
@@ -307,8 +343,8 @@ const LotComponent = () => {
 
 	const controls = (
 		<>
-			{isAuthenticated && <SaveButton lotId={lot.id} />}
-			{isAuthenticated && (
+			{signedIn && <SaveButton lotId={lot.id} />}
+			{signedIn && (
 				<button
 					className={navLinkClass}
 					onClick={() => {
@@ -333,7 +369,7 @@ const LotComponent = () => {
 
 	return (
 		<Page>
-			{isAuthenticated && (
+			{signedIn && (
 				<LogSheet
 					lotId={lot.id}
 					lotName={lot.name}
@@ -359,7 +395,7 @@ const LotComponent = () => {
 				</SectionHeading>
 				{page.logs.length === 0 && (
 					<p className="text-muted-foreground mt-4 max-w-prose text-sm">
-						{isAuthenticated
+						{signedIn
 							? "Nobody has logged this lot yet. You could be the first."
 							: "No logs yet."}
 					</p>
@@ -368,7 +404,7 @@ const LotComponent = () => {
 					<div className="mt-6">
 						{page.logs.map((log) => (
 							<LogCard
-								isMine={log.user.id === me?.id}
+								isMine={signedIn && log.user.id === me?.id}
 								key={log.logId}
 								log={log}
 								showLot={false}
@@ -376,7 +412,7 @@ const LotComponent = () => {
 						))}
 					</div>
 				)}
-				{!isAuthenticated && (
+				{SHOW_SIGN_IN && !signedIn && (
 					<div className="mt-8">
 						<SignInCta />
 					</div>

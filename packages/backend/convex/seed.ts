@@ -1,7 +1,13 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 
-import { internalMutation } from "./_generated/server";
-import { DEFAULT_CADENCE_MINUTES } from "./constants";
+import { internalMutation, mutation } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
+import { reserveDemoChecks } from "./checkNow";
+import { DEFAULT_CADENCE_MINUTES, DEMO_DOMAINS } from "./constants";
+import { startCrawl } from "./crawlSources";
+import { isCrawlRunning } from "./health";
+import { requireUserId } from "./identity";
+import { assertWritable, isDemo } from "./readOnly";
 import { slugifyDomain } from "./slugs";
 
 // The 20 verified US roasters from issue #3 (all Shopify, /products.json
@@ -188,54 +194,133 @@ const urlsOf = (
 	return { productPageUrl: `${websiteUrl}${roaster.productPath}`, websiteUrl };
 };
 
+const demoRoasters = SEED_ROASTERS.filter((r) => DEMO_DOMAINS.has(r.domain));
+
 // Idempotent: re-running skips roasters whose slug already exists.
 // Roasters enter as `pending` and flip to `active` when their baseline crawl
 // lands (data-driven, per the locked behavioral rules).
+const seedRoasters = async (
+	ctx: MutationCtx,
+	seeds: readonly SeedRoaster[]
+) => {
+	const now = Date.now();
+	const existing = await ctx.db.query("roasters").take(1000);
+	const seenSlugs = new Set(existing.map((roaster) => roaster.slug));
+	const fresh = seeds.filter(
+		(roaster) => !seenSlugs.has(slugifyDomain(roaster.domain))
+	);
+
+	const roasterIds = await Promise.all(
+		fresh.map((roaster) => {
+			const { productPageUrl, websiteUrl } = urlsOf(roaster);
+			return ctx.db.insert("roasters", {
+				city: roaster.city,
+				claimed: false,
+				domain: roaster.domain,
+				name: roaster.name,
+				productPageUrl,
+				slug: slugifyDomain(roaster.domain),
+				source: "curated",
+				state: roaster.state,
+				status: "pending",
+				websiteUrl,
+			});
+		})
+	);
+	await Promise.all(
+		roasterIds.map((roasterId, index) =>
+			ctx.db.insert("crawlSources", {
+				cadenceMinutes: cadenceOf(fresh[index]),
+				consecutiveFailures: 0,
+				health: "watching",
+				mode: "products_json",
+				nextCrawlDueAt: now,
+				roasterId,
+			})
+		)
+	);
+
+	return {
+		inserted: roasterIds.length,
+		skipped: seeds.length - roasterIds.length,
+	};
+};
+
 export const seedCuratedRoasters = internalMutation({
 	args: {},
+	handler: (ctx) => seedRoasters(ctx, isDemo() ? demoRoasters : SEED_ROASTERS),
+	returns: v.object({ inserted: v.number(), skipped: v.number() }),
+});
+
+// An idle demo does no recurring work. Only refresh complete, curated Shopify feeds.
+export const refreshDemoCatalog = async (ctx: MutationCtx) => {
+	if (!isDemo()) {
+		throw new Error("Demo deployment required");
+	}
+	const now = Date.now();
+	const selected = await Promise.all(
+		demoRoasters.map(async (seed) => {
+			const roaster = await ctx.db
+				.query("roasters")
+				.withIndex("by_slug", (q) => q.eq("slug", slugifyDomain(seed.domain)))
+				.unique();
+			if (
+				!roaster ||
+				roaster.domain !== seed.domain ||
+				roaster.source !== "curated"
+			) {
+				return null;
+			}
+			const source = await ctx.db
+				.query("crawlSources")
+				.withIndex("by_roaster_id", (q) => q.eq("roasterId", roaster._id))
+				.unique();
+			if (
+				!source ||
+				source.mode !== "products_json" ||
+				isCrawlRunning(source, now) ||
+				(source.lastCheckedAt !== undefined &&
+					now - source.lastCheckedAt < 10 * 60_000)
+			) {
+				return null;
+			}
+			return source;
+		})
+	);
+	const sources = selected.filter((source) => source !== null);
+	if (!sources.length) {
+		return 0;
+	}
+	const budget = await reserveDemoChecks(ctx, sources.length);
+	if (!budget.ok) {
+		throw new ConvexError(
+			"The demo has reached its daily limit of 24 shop checks."
+		);
+	}
+	await Promise.all(sources.map((source) => startCrawl(ctx, source, now)));
+	return sources.length;
+};
+
+export const refreshDemo = internalMutation({
+	args: {},
 	handler: async (ctx) => {
-		const now = Date.now();
-		const existing = await ctx.db.query("roasters").take(1000);
-		const seenSlugs = new Set(existing.map((roaster) => roaster.slug));
-		const fresh = SEED_ROASTERS.filter(
-			(roaster) => !seenSlugs.has(slugifyDomain(roaster.domain))
-		);
-
-		const roasterIds = await Promise.all(
-			fresh.map((roaster) => {
-				const { productPageUrl, websiteUrl } = urlsOf(roaster);
-				return ctx.db.insert("roasters", {
-					city: roaster.city,
-					claimed: false,
-					domain: roaster.domain,
-					name: roaster.name,
-					productPageUrl,
-					slug: slugifyDomain(roaster.domain),
-					source: "curated",
-					state: roaster.state,
-					status: "pending",
-					websiteUrl,
-				});
-			})
-		);
-		await Promise.all(
-			roasterIds.map((roasterId, index) =>
-				ctx.db.insert("crawlSources", {
-					cadenceMinutes: cadenceOf(fresh[index]),
-					consecutiveFailures: 0,
-					health: "watching",
-					mode: "products_json",
-					nextCrawlDueAt: now,
-					roasterId,
-				})
-			)
-		);
-
-		return {
-			inserted: roasterIds.length,
-			skipped: SEED_ROASTERS.length - roasterIds.length,
-		};
+		if (!isDemo()) {
+			throw new Error("Demo deployment required");
+		}
+		await seedRoasters(ctx, demoRoasters);
+		return refreshDemoCatalog(ctx);
 	},
+	returns: v.number(),
+});
+
+export const refreshAsPresenter = mutation({
+	args: {},
+	handler: async (ctx) => {
+		assertWritable();
+		await requireUserId(ctx);
+		return refreshDemoCatalog(ctx);
+	},
+	returns: v.number(),
 });
 
 /**

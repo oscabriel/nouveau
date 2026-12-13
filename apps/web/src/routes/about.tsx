@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { Page, PageTitle } from "@/components/page";
 import { BRANCH_HEIGHT, BRANCH_SRC, BRANCH_WIDTH } from "@/lib/branch";
+import { DEMO, READ_ONLY } from "@/lib/env";
 
 /**
  * The about page (ADR-0012): what the product does and how to use every
@@ -84,16 +85,77 @@ const Plate = () => (
 	</figure>
 );
 
+const liveIntro = DEMO
+	? "Nouveau checks six specialty coffee shops on request. Anyone can browse the catalog. Only the admin can sign in and make changes."
+	: "Nouveau is a live index of specialty coffee and a place to remember what you tried. The catalog updates around the clock from the roasters' own shops. Buying happens at the roaster: Nouveau links out and is not a store.";
+
+const demoSections = [
+	{
+		title: "Catalog",
+		how: [
+			"Open Roasters to browse each shop. The admin can refresh all six catalogs or check a single roaster. The first check sets a baseline. Later checks record new lots, restocks and price drops. Email is off.",
+		],
+	},
+	{
+		title: "Jev extraction",
+		how: [
+			"Open Jev extraction to see how Nouveau reads a product page. The admin can run up to three lots per run. Select a lot to inspect the source lines, model answers and accepted facts.",
+		],
+	},
+	{
+		title: "Find my next bag",
+		how: [
+			"The admin can ask for a coffee, such as a washed Ethiopian under $30. Nouveau only recommends lots checked in the past hour. If the catalog is older, refresh it first.",
+		],
+	},
+	{
+		title: "Tasting history",
+		how: [
+			"Saved coffees are private. Tasting logs, ratings and notes are public.",
+		],
+	},
+];
+
 const AboutComponent = () => (
 	<Page>
 		<div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-x-16">
 			<div>
 				<PageTitle
-					lede="Nouveau is a live index of specialty coffee and a place to remember what you tried. The catalog updates around the clock from the roasters' own shops. Buying happens at the roaster: Nouveau links out and is not a store."
+					lede={
+						READ_ONLY
+							? "Nouveau was built for the Convex All Gas Hackathon as a live index of specialty coffee and a place to log what you tried. This deployment is a frozen read-only archive; live crawling, email alerts, signing in, and Find my next bag are paused."
+							: liveIntro
+					}
 					title="About"
 				/>
+				{READ_ONLY && (
+					<div className="mt-8 border-t border-b py-4 text-sm md:text-[15px]">
+						<p className="text-muted-foreground max-w-prose">
+							Browse the captured roaster catalogs, drop history, lot pages, and
+							tasting logs as they stood when the live crawlers paused. Read the{" "}
+							<a
+								className="text-foreground underline"
+								href="https://github.com/oscabriel/nouveau/blob/main/hackathon.md"
+								rel="noopener noreferrer"
+								target="_blank"
+							>
+								hackathon build log
+							</a>{" "}
+							or inspect the{" "}
+							<a
+								className="text-foreground underline"
+								href="https://github.com/oscabriel/nouveau"
+								rel="noopener noreferrer"
+								target="_blank"
+							>
+								source code on GitHub
+							</a>
+							.
+						</p>
+					</div>
+				)}
 				<div className="mt-12 max-w-prose md:mt-16">
-					{sections.map((section) => (
+					{(DEMO ? demoSections : sections).map((section) => (
 						<section className="mt-10 first:mt-0" key={section.title}>
 							<h2 className="label-caps text-foreground">{section.title}</h2>
 							{section.how.map((paragraph) => (

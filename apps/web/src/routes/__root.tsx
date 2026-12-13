@@ -6,12 +6,15 @@ import {
 } from "@tanstack/react-router";
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 
+import { ArchiveBanner } from "@/components/archive-banner";
+import { DemoBanner } from "@/components/demo-banner";
 import { Header } from "@/components/header";
 import { NextBagSheet } from "@/components/next-bag-sheet";
 import { MissingPage } from "@/components/page";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteTools } from "@/components/site-tools";
 import { ThemeProvider } from "@/components/theme-provider";
+import { DEMO, READ_ONLY } from "@/lib/env";
 import { validateNextBagSearch } from "@/lib/next-bag-search";
 
 import "../index.css";
@@ -28,11 +31,15 @@ const RootComponent = () => (
 			storageKey="nouveau-theme"
 		>
 			<div className="grid min-h-svh grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr]">
-				<Header />
+				<div>
+					{READ_ONLY && <ArchiveBanner />}
+					{DEMO && <DemoBanner />}
+					<Header />
+				</div>
 				<Outlet />
 				<SiteFooter />
 			</div>
-			<NextBagSheet />
+			{!READ_ONLY && <NextBagSheet />}
 			<Toaster richColors />
 		</ThemeProvider>
 		<SiteTools />

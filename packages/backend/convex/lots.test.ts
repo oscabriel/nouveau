@@ -213,7 +213,8 @@ describe("lots.get", () => {
 
 	test("the roaster's notes sit beside the taster's picks on the page", async () => {
 		const fx = await setup({
-			roasterNotes: ["peach", "melon", "red tea"],
+			pageFacts: { tastingNotes: ["Peach", "melon"] },
+			roasterNotes: ["peach", "red tea"],
 		});
 		await addLog(fx, 2000, {
 			rating: 4,
@@ -225,12 +226,12 @@ describe("lots.get", () => {
 		});
 		// The lot carries the roaster's descriptors; the log card carries the
 		// taster's picks and the roaster's notes both (ADR-0016).
-		expect(page?.lot.facts.notes).toEqual(["peach", "melon", "red tea"]);
+		expect(page?.lot.facts.notes).toEqual(["Peach", "melon", "red tea"]);
 		expect(page?.logs[0]?.tastingNotes).toEqual([
 			{ family: "floral", note: "floral" },
 			{ family: "fruity", note: "berry" },
 		]);
-		expect(page?.logs[0]?.lot.roasterNotes).toBe("peach, melon, red tea");
+		expect(page?.logs[0]?.lot.roasterNotes).toBe("Peach, melon, red tea");
 	});
 
 	test("a malformed or unknown address resolves to null", async () => {

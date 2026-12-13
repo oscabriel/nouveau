@@ -1,0 +1,754 @@
+{
+	"date": "2026-12-12",
+	"model": "jev-1.13.0",
+	"items": [
+		{
+			"id": 1285,
+			"classified": true,
+			"questions": 45,
+			"choices": {
+				"originCountry": "costa_rica",
+				"processFamily": "honey",
+				"roastLevelBand": "medium_light",
+				"altitudeBand": "from_1000_to_1400"
+			},
+			"facts": {
+				"elevation": "1200 meters",
+				"process": "Red Honey",
+				"producers": ["Diego Robelo", "Aquiares Estate"],
+				"roastLevel": "Light-Medium Roast",
+				"variety": "Esperanza / Red Honey",
+				"tastingNotes": [
+					"Pluot",
+					"Mandarin Orange",
+					"Muscat Grape",
+					"tropical fruit"
+				],
+				"region": "Turrialba, Santa Rosa"
+			}
+		},
+		{
+			"id": 1286,
+			"classified": true,
+			"questions": 47,
+			"choices": {
+				"originCountry": "kenya",
+				"processFamily": "washed",
+				"roastLevelBand": "medium_light",
+				"altitudeBand": "from_1400_to_1800"
+			},
+			"facts": {
+				"elevation": "1600 meters",
+				"process": "Washed",
+				"producers": ["Kiangoi factory"],
+				"roastLevel": "Light-Medium Roast",
+				"variety": "Ruiru 11, SL 28, SL 34",
+				"tastingNotes": ["Black Currant", "Ruby Grapefruit", "Molasses"],
+				"region": "Embu, Kirinyaga County"
+			}
+		},
+		{
+			"id": 1287,
+			"classified": true,
+			"questions": 48,
+			"choices": {
+				"originCountry": "mexico",
+				"processFamily": "washed",
+				"roastLevelBand": "medium_light",
+				"altitudeBand": "from_1400_to_1800"
+			},
+			"facts": {
+				"elevation": "1,500-1,600 meters",
+				"process": "Washed",
+				"producers": ["Rancho La Perla", "Antonia Fuentes"],
+				"roastLevel": "Light-Medium Roast",
+				"variety": "Typica / Washed",
+				"tastingNotes": ["Apricot", "Pear", "Toffee", "red fruit", "caramel"],
+				"region": "San Juan Ozolotepec, Oaxaca"
+			}
+		},
+		{
+			"id": 1289,
+			"classified": true,
+			"questions": 47,
+			"choices": {
+				"originCountry": "ethiopia",
+				"processFamily": "washed",
+				"roastLevelBand": "light",
+				"altitudeBand": "from_1800_to_2200"
+			},
+			"facts": {
+				"elevation": "1,900-2,200 meters",
+				"process": "Washed",
+				"producers": ["Worka Chelbessa Washing Station"],
+				"roastLevel": "Light Roast",
+				"variety": "Ethiopian Heirloom / Washed",
+				"tastingNotes": [
+					"Peach",
+					"Boysenberry",
+					"Elderflower",
+					"berry",
+					"floral"
+				],
+				"origin": "Ethiopia",
+				"region": "Gedeb, Yirgacheffe"
+			}
+		},
+		{
+			"id": 1290,
+			"classified": false
+		},
+		{
+			"id": 1292,
+			"classified": true,
+			"questions": 41,
+			"choices": {
+				"originCountry": "honduras",
+				"processFamily": "mixed",
+				"roastLevelBand": "medium",
+				"altitudeBand": "from_1400_to_1800"
+			},
+			"facts": {
+				"elevation": "1,450-1,600 meters",
+				"process": "Washed, Honey",
+				"roastLevel": "Medium Roast",
+				"variety": "Pacas / Washed & Honey",
+				"tastingNotes": ["Cranberry", "Raisin", "Cocoa Nib"],
+				"origin": "Honduras",
+				"region": "Santa Barbara"
+			}
+		},
+		{
+			"id": 1293,
+			"classified": false
+		},
+		{
+			"id": 1299,
+			"classified": true,
+			"questions": 42,
+			"choices": {
+				"originCountry": "colombia",
+				"processFamily": "washed",
+				"roastLevelBand": "light",
+				"altitudeBand": "from_1400_to_1800"
+			},
+			"facts": {
+				"elevation": "1,780 meters",
+				"process": "Washed",
+				"producers": ["Finca Alcatraz", "Wilfredo Ule Vargas"],
+				"roastLevel": "Light Roast",
+				"variety": "Pink Bourbon",
+				"tastingNotes": ["Kumquat", "Wildflower Honey", "Lychee"],
+				"region": "Oporapa, Huila"
+			}
+		},
+		{
+			"id": 1303,
+			"classified": true,
+			"questions": 46,
+			"choices": {
+				"originCountry": "honduras",
+				"processFamily": "washed",
+				"roastLevelBand": "light",
+				"altitudeBand": "from_1400_to_1800"
+			},
+			"facts": {
+				"elevation": "1,550-1,600 meters",
+				"process": "Washed",
+				"producers": ["Nueva Esperanza", "David Muñoz"],
+				"roastLevel": "Light Roast",
+				"variety": "Pacas / Washed",
+				"tastingNotes": ["Blackberry", "Caramel", "Cacao Nib"],
+				"origin": "Honduras",
+				"region": "El Cielito, Santa Barbara"
+			}
+		},
+		{
+			"id": 1306,
+			"classified": false
+		},
+		{
+			"id": 1317,
+			"classified": true,
+			"questions": 32,
+			"choices": {
+				"originCountry": "blend",
+				"processFamily": "washed",
+				"roastLevelBand": "medium_light",
+				"altitudeBand": "not_stated"
+			},
+			"facts": {
+				"roastLevel": "Light-Medium Roast",
+				"variety": "Blended / Washed",
+				"tastingNotes": ["Milk Chocolate", "Mandarin", "Honeysuckle"]
+			}
+		},
+		{
+			"id": 1324,
+			"classified": true,
+			"questions": 40,
+			"choices": {
+				"originCountry": "blend",
+				"processFamily": "mixed",
+				"roastLevelBand": "medium",
+				"altitudeBand": "not_stated"
+			},
+			"facts": {
+				"process": "Washed, Mountain Water Process",
+				"roastLevel": "Medium Roast",
+				"tastingNotes": ["Poached Pear", "Dried Apricot", "Toasted Hazelnut"]
+			}
+		},
+		{
+			"id": 1332,
+			"classified": true,
+			"questions": 36,
+			"choices": {
+				"originCountry": "blend",
+				"processFamily": "washed",
+				"roastLevelBand": "medium",
+				"altitudeBand": "not_stated"
+			},
+			"facts": {
+				"process": "Washed, Swiss Water Process",
+				"roastLevel": "Medium Roast",
+				"tastingNotes": ["Toffee", "Red Grape", "Bergamot"]
+			}
+		},
+		{
+			"id": 1339,
+			"classified": true,
+			"questions": 39,
+			"choices": {
+				"originCountry": "blend",
+				"processFamily": "washed",
+				"roastLevelBand": "medium",
+				"altitudeBand": "not_stated"
+			},
+			"facts": {
+				"roastLevel": "Medium Roast",
+				"variety": "Various / Washed",
+				"tastingNotes": ["Stone Fruit", "Cacao Nib", "Candied Orange Peel"],
+				"region": "Central America, East Africa"
+			}
+		},
+		{
+			"id": 706,
+			"classified": true,
+			"questions": 30,
+			"choices": {
+				"originCountry": "ethiopia",
+				"processFamily": "washed",
+				"roastLevelBand": "not_stated",
+				"altitudeBand": "above_2200"
+			},
+			"facts": {
+				"elevation": "2,200 masl",
+				"process": "WASHED",
+				"producers": ["Danche", "Neguesse Debela"],
+				"variety": "Ethiopian Landrace",
+				"tastingNotes": ["bergamot", "watermelon", "peach"],
+				"region": "Gedeb, Gedeo"
+			}
+		},
+		{
+			"id": 708,
+			"classified": true,
+			"questions": 32,
+			"choices": {
+				"originCountry": "colombia",
+				"processFamily": "washed",
+				"roastLevelBand": "not_stated",
+				"altitudeBand": "from_1800_to_2200"
+			},
+			"facts": {
+				"elevation": "2,100 masl",
+				"process": "WASHED",
+				"producers": ["David Berrio", "La Casita"],
+				"variety": "Chiroso",
+				"tastingNotes": ["peach", "melon", "red tea", "florality"],
+				"region": "Urrao, Antioquia"
+			}
+		},
+		{
+			"id": 714,
+			"classified": true,
+			"questions": 25,
+			"choices": {
+				"originCountry": "kenya",
+				"processFamily": "washed",
+				"roastLevelBand": "not_stated",
+				"altitudeBand": "from_1800_to_2200"
+			},
+			"facts": {
+				"elevation": "1,950 masl",
+				"process": "WASHED",
+				"producers": ["Gerald Njagi", "Kambarare"],
+				"variety": "SL",
+				"tastingNotes": ["hibiscus", "grapefruit", "currants"],
+				"region": "Kirinyaga"
+			}
+		},
+		{
+			"id": 720,
+			"classified": true,
+			"questions": 31,
+			"choices": {
+				"originCountry": "kenya",
+				"processFamily": "washed",
+				"roastLevelBand": "not_stated",
+				"altitudeBand": "from_1400_to_1800"
+			},
+			"facts": {
+				"elevation": "1,680 masl",
+				"process": "WASHED",
+				"producers": [
+					"Mbature Family",
+					"Kamavindi Estate",
+					"Peter Mbature",
+					"Hellen Weveti"
+				],
+				"variety": "Gesha",
+				"tastingNotes": ["white florals", "melon", "sencha"],
+				"region": "Embu"
+			}
+		},
+		{
+			"id": 724,
+			"classified": true,
+			"questions": 27,
+			"choices": {
+				"originCountry": "ecuador",
+				"processFamily": "not_stated",
+				"roastLevelBand": "not_stated",
+				"altitudeBand": "not_stated"
+			},
+			"facts": {
+				"producers": ["Pepe & Jose Jijón", "Francisco Vintimilla"],
+				"tastingNotes": ["orange blossom", "mandarin", "cooked pear"]
+			}
+		},
+		{
+			"id": 741,
+			"classified": true,
+			"questions": 33,
+			"choices": {
+				"originCountry": "peru",
+				"processFamily": "washed",
+				"roastLevelBand": "not_stated",
+				"altitudeBand": "from_1800_to_2200"
+			},
+			"facts": {
+				"elevation": "2,000 masl",
+				"producers": ["Rolando Ramirez"],
+				"variety": "Gesha",
+				"tastingNotes": ["white florals", "tea", "ripe stone fruit"],
+				"region": "Santa Teresa, La Convención, Cusco"
+			}
+		},
+		{
+			"id": 770,
+			"classified": true,
+			"questions": 31,
+			"choices": {
+				"originCountry": "kenya",
+				"processFamily": "washed",
+				"roastLevelBand": "not_stated",
+				"altitudeBand": "from_1400_to_1800"
+			},
+			"facts": {
+				"elevation": "1,700 masl",
+				"process": "WASHED",
+				"producers": ["Ibonia Estate"],
+				"variety": "SL28, SL34, Batian, Ruiru 11",
+				"tastingNotes": ["hibiscus", "blackcurrant", "rosehips"],
+				"region": "Kiambu"
+			}
+		},
+		{
+			"id": 775,
+			"classified": true,
+			"questions": 32,
+			"choices": {
+				"originCountry": "ethiopia",
+				"processFamily": "honey",
+				"roastLevelBand": "not_stated",
+				"altitudeBand": "above_2200"
+			},
+			"facts": {
+				"elevation": "2,200 masl",
+				"process": "WHITE HONEY",
+				"producers": ["Danche", "Neguesse Debela"],
+				"variety": "Ethiopian Landrace",
+				"tastingNotes": ["peach tea", "watermelon", "Key lime"],
+				"region": "Gedeb, Gedeo"
+			}
+		},
+		{
+			"id": 791,
+			"classified": true,
+			"questions": 33,
+			"choices": {
+				"originCountry": "burundi",
+				"processFamily": "washed",
+				"roastLevelBand": "not_stated",
+				"altitudeBand": "from_1800_to_2200"
+			},
+			"facts": {
+				"elevation": "1,900 masl",
+				"process": "WASHED",
+				"variety": "Field Blend",
+				"tastingNotes": ["dried berries", "spice", "orange marmalade"],
+				"region": "Kayanza"
+			}
+		},
+		{
+			"id": 799,
+			"classified": true,
+			"questions": 24,
+			"choices": {
+				"originCountry": "colombia",
+				"processFamily": "washed",
+				"roastLevelBand": "not_stated",
+				"altitudeBand": "from_1800_to_2200"
+			},
+			"facts": {
+				"elevation": "2,000 masl",
+				"process": "WASHED",
+				"variety": "Chiroso",
+				"tastingNotes": [
+					"yellow tropical fruit",
+					"jam-like sweetness",
+					"fresh hops"
+				],
+				"region": "Urrao"
+			}
+		},
+		{
+			"id": 1,
+			"classified": true,
+			"questions": 38,
+			"choices": {
+				"originCountry": "el_salvador",
+				"processFamily": "honey",
+				"roastLevelBand": "light",
+				"altitudeBand": "from_1400_to_1800"
+			},
+			"facts": {
+				"elevation": "1650 MASL",
+				"process": "Red Honey",
+				"producers": ["Finca Santa Rosa", "Raul"],
+				"variety": "Pacamara",
+				"tastingNotes": ["Red Grape", "Rose", "Mullberry", "Vanilla"]
+			}
+		},
+		{
+			"id": 3,
+			"classified": false
+		},
+		{
+			"id": 8,
+			"classified": true,
+			"questions": 47,
+			"choices": {
+				"originCountry": "kenya",
+				"processFamily": "washed",
+				"roastLevelBand": "medium",
+				"altitudeBand": "from_1400_to_1800"
+			},
+			"facts": {
+				"elevation": "1800 MASL",
+				"process": "Washed",
+				"producers": ["Kamunyaka"],
+				"variety": "SL34, Batian, Ruiru 11, SL28",
+				"tastingNotes": [
+					"Grapefruit",
+					"Brown Sugar",
+					"Kumquat",
+					"Mulling Spice"
+				]
+			}
+		},
+		{
+			"id": 10,
+			"classified": true,
+			"questions": 47,
+			"choices": {
+				"originCountry": "kenya",
+				"processFamily": "natural",
+				"roastLevelBand": "light",
+				"altitudeBand": "from_1400_to_1800"
+			},
+			"facts": {
+				"elevation": "1750 MASL",
+				"process": "Natural",
+				"variety": "SL34, Batian, Ruiru 11, SL28",
+				"tastingNotes": ["Pineapple", "Apple Tart", "Hibiscus", "Nutmeg"]
+			}
+		},
+		{
+			"id": 14,
+			"classified": true,
+			"questions": 38,
+			"choices": {
+				"originCountry": "india",
+				"processFamily": "anaerobic_or_experimental",
+				"roastLevelBand": "light",
+				"altitudeBand": "from_1000_to_1400"
+			},
+			"facts": {
+				"elevation": "1340 MASL",
+				"process": "Thermal-Shock",
+				"producers": ["Ratnagiri Estate", "Ashok Patre"],
+				"roastLevel": "Light",
+				"variety": "Catuai",
+				"tastingNotes": ["Hibiscus", "Peach", "Winey", "Chocolate Cookie"]
+			}
+		},
+		{
+			"id": 20,
+			"classified": true,
+			"questions": 45,
+			"choices": {
+				"originCountry": "blend",
+				"processFamily": "washed",
+				"roastLevelBand": "light",
+				"altitudeBand": "from_1800_to_2200"
+			},
+			"facts": {
+				"elevation": "1950 MASL",
+				"process": "Washed",
+				"roastLevel": "Light",
+				"variety": "Mixed",
+				"tastingNotes": ["Berries", "Stone Fruit", "Honeysuckle", "Earl Grey"],
+				"origin": "Colombia, Ethiopia"
+			}
+		},
+		{
+			"id": 26,
+			"classified": false
+		},
+		{
+			"id": 32,
+			"classified": false
+		},
+		{
+			"id": 58,
+			"classified": true,
+			"questions": 37,
+			"choices": {
+				"originCountry": "guatemala",
+				"processFamily": "natural",
+				"roastLevelBand": "not_stated",
+				"altitudeBand": "from_1400_to_1800"
+			},
+			"facts": {
+				"elevation": "1500 MASL",
+				"process": "Natural",
+				"producers": ["Finca Pampojila", "Herrera family"],
+				"variety": "Caturra",
+				"tastingNotes": ["Green Apple", "Jasmine", "Pineapple", "Cacao"]
+			}
+		},
+		{
+			"id": 81,
+			"classified": false
+		},
+		{
+			"id": 83,
+			"classified": true,
+			"questions": 42,
+			"choices": {
+				"originCountry": "ethiopia",
+				"processFamily": "natural",
+				"roastLevelBand": "medium",
+				"altitudeBand": "from_1800_to_2200"
+			},
+			"facts": {
+				"elevation": "2000 MASL",
+				"producers": ["Suke Quto Farm", "Tesfaye Bekele"],
+				"variety": "Landrace",
+				"tastingNotes": ["Apple", "Baker's Chocolate", "Orange"]
+			}
+		},
+		{
+			"id": 90,
+			"classified": true,
+			"questions": 39,
+			"choices": {
+				"originCountry": "other_country",
+				"processFamily": "anaerobic_or_experimental",
+				"roastLevelBand": "light",
+				"altitudeBand": "from_1000_to_1400"
+			},
+			"facts": {
+				"elevation": "1300 MASL",
+				"process": "Washed",
+				"variety": "Bourbon, Caturra",
+				"tastingNotes": ["Pomegranate", "Lychee", "Pomelo", "Dark Chocolate"]
+			}
+		},
+		{
+			"id": 100,
+			"classified": true,
+			"questions": 47,
+			"choices": {
+				"originCountry": "colombia",
+				"processFamily": "anaerobic_or_experimental",
+				"roastLevelBand": "light",
+				"altitudeBand": "from_1400_to_1800"
+			},
+			"facts": {
+				"elevation": "1750 MASL",
+				"process": "Anaerobic Washed",
+				"producers": ["Julio Madrid", "La Riviera", "Julio Quiceno"],
+				"variety": "Sudan Rume",
+				"tastingNotes": ["Lychee", "Pineapple", "Floral Honey", "Vanilla"]
+			}
+		},
+		{
+			"id": 1736,
+			"classified": true,
+			"questions": 31,
+			"choices": {
+				"originCountry": "ethiopia",
+				"processFamily": "washed",
+				"roastLevelBand": "not_stated",
+				"altitudeBand": "from_1800_to_2200"
+			},
+			"facts": {
+				"elevation": "2000 - 2150 MASL",
+				"process": "Washed",
+				"producers": ["Ture Waji", "Weessi washing station"],
+				"variety": "Gibrinna 74110, Serto 74112",
+				"tastingNotes": ["Citrus Oil", "Green Grape", "Lemongrass Tizita"],
+				"region": "Guji Ethiopia"
+			}
+		},
+		{
+			"id": 1737,
+			"classified": true,
+			"questions": 35,
+			"choices": {
+				"originCountry": "kenya",
+				"processFamily": "washed",
+				"roastLevelBand": "not_stated",
+				"altitudeBand": "from_1800_to_2200"
+			},
+			"facts": {
+				"elevation": "1800 MASL",
+				"process": "Washed",
+				"producers": ["Morris Njage", "Kivanga Estate"],
+				"variety": "SL-28, SL-34",
+				"tastingNotes": [
+					"Elderberry",
+					"cranberry",
+					"currant",
+					"Blood Orange",
+					"candied ginger",
+					"citrus",
+					"Clove Tea Sunset City"
+				],
+				"region": "Embu Kenya"
+			}
+		},
+		{
+			"id": 1738,
+			"classified": false
+		},
+		{
+			"id": 1739,
+			"classified": false
+		},
+		{
+			"id": 1740,
+			"classified": true,
+			"questions": 29,
+			"choices": {
+				"originCountry": "peru",
+				"processFamily": "washed",
+				"roastLevelBand": "not_stated",
+				"altitudeBand": "above_2200"
+			},
+			"facts": {
+				"elevation": "2,280 MASL",
+				"process": "Washed",
+				"producers": ["Alejandrina Maytan", "Kukipata"],
+				"variety": "SL-9",
+				"tastingNotes": [
+					"Rose",
+					"Mango",
+					"Strawberry",
+					"Still Waters",
+					"floral"
+				],
+				"region": "Inkawasi, Cusco Peru"
+			}
+		},
+		{
+			"id": 1741,
+			"classified": true,
+			"questions": 35,
+			"choices": {
+				"originCountry": "ethiopia",
+				"processFamily": "anaerobic_or_experimental",
+				"roastLevelBand": "not_stated",
+				"altitudeBand": "above_2200"
+			},
+			"facts": {
+				"elevation": "2300-2400 MASL",
+				"process": "Anaerobic Washed",
+				"producers": ["Hamasho Washing Station"],
+				"variety": "JARC Varieties",
+				"tastingNotes": [
+					"Jasmine",
+					"White Peach",
+					"candied citrus",
+					"Lime Curd",
+					"ripe tropicals",
+					"floral",
+					"Trains Across the Sea"
+				],
+				"region": "Bensa, Sidama Ethiopia"
+			}
+		},
+		{
+			"id": 1742,
+			"classified": false
+		},
+		{
+			"id": 1743,
+			"classified": false
+		},
+		{
+			"id": 1744,
+			"classified": false
+		},
+		{
+			"id": 1745,
+			"classified": true,
+			"questions": 29,
+			"choices": {
+				"originCountry": "kenya",
+				"processFamily": "washed",
+				"roastLevelBand": "not_stated",
+				"altitudeBand": "from_1800_to_2200"
+			},
+			"facts": {
+				"elevation": "1950 MASL",
+				"process": "Washed",
+				"producers": ["Gerald Njagi", "Kambarare"],
+				"variety": "SL-28",
+				"tastingNotes": [
+					"Mango Nectar",
+					"Tart Cherry",
+					"Tangerine",
+					"tart red fruit",
+					"fresh citrus",
+					"Solar"
+				],
+				"region": "Kirinyaga Kenya"
+			}
+		}
+	]
+}

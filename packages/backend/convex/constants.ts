@@ -1,5 +1,15 @@
 // Build-time constants (from the locked build spec).
 
+// Keep each demo storefront within one complete Shopify feed.
+export const DEMO_DOMAINS = new Set([
+	"blossomcoffeeroasters.com",
+	"coavacoffee.com",
+	"eastpole.coffee",
+	"heartroasters.com",
+	"lacolombe.com",
+	"madcapcoffee.com",
+]);
+
 // Crawl cadence for a roaster the seed table does not name (#33). The seed
 // table (seed.ts) sets 15 for drop roasters that release in one-hour windows
 // on a fixed weekday, 30 for roasters with a few detections a week, 60 here.

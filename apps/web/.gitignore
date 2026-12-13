@@ -23,6 +23,7 @@
 .nitro/
 
 # Deployment
+.cloudflare
 .vercel
 .netlify
 .wrangler

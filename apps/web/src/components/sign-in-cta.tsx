@@ -1,35 +1,31 @@
 import {
 	useOauth,
 	useSignInWithGoogle,
-} from "@convex-dev/auth/providers/oauth/react";
+} from "@convex-dev/auth/methods/google/react";
 import { api } from "@nouveau/backend/convex/_generated/api";
 import type { ReactNode } from "react";
+import { useState } from "react";
 
 import { primaryButtonClass } from "@/lib/ui";
 
-/**
- * The Google flow behind every sign-in control: start it, and read the
- * error the OAuth provider reports after the redirect. Rejections from
- * `signInGoogle` itself surface through `flowError`, so the start swallows
- * them.
- */
+const signInErrors = {
+	ACCESS_DENIED: "Google sign-in was cancelled or denied.",
+	EXPIRED: "This sign-in link expired. Please try again.",
+	INVALID_FLOW: "Please restart sign-in in this tab.",
+	OTHER_ERROR: "Sign-in failed. Please try again.",
+};
+
 export const useGoogleSignIn = () => {
-	const { signInGoogle } = useSignInWithGoogle(api.auth);
+	const { signIn } = useSignInWithGoogle(api.auth);
 	const { flowError } = useOauth();
+	const [startFailed, setStartFailed] = useState(false);
 	const start = async () => {
-		try {
-			await signInGoogle();
-		} catch {
-			// The failure is surfaced later through flowError.
-		}
+		setStartFailed(false);
+		const result = await signIn();
+		setStartFailed(result.status === "error");
 	};
-	return {
-		error:
-			flowError === null
-				? null
-				: (flowError.message ?? "Sign-in failed. Please try again."),
-		start,
-	};
+	const error = flowError && signInErrors[flowError.error];
+	return { error: startFailed ? signInErrors.OTHER_ERROR : error, start };
 };
 
 /**

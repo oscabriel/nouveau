@@ -8,6 +8,7 @@ import { MAX_WATCHES_PER_USER } from "./constants";
 import { followerCounts } from "./followerCounts";
 import { crawlStatusValidator, getCrawlStatus } from "./health";
 import { optionalUserId, requireUserId } from "./identity";
+import { assertWritable } from "./readOnly";
 import { roasterCardValidator } from "./roasters";
 
 const watchArgs = v.object({ roasterId: v.id("roasters") });
@@ -49,6 +50,7 @@ export const ensureWatch = async (
 export const watchRoaster = mutation({
 	args: watchArgs,
 	handler: async (ctx, args) => {
+		assertWritable();
 		const userId = await requireUserId(ctx);
 		const roaster = await ctx.db.get(args.roasterId);
 		if (roaster === null || roaster.status !== "active") {
@@ -63,6 +65,7 @@ export const watchRoaster = mutation({
 export const unwatchRoaster = mutation({
 	args: watchArgs,
 	handler: async (ctx, args) => {
+		assertWritable();
 		const userId = await requireUserId(ctx);
 		const existing = await ctx.db
 			.query("watches")
@@ -84,6 +87,7 @@ export const unwatchRoaster = mutation({
 export const setWatchMuted = mutation({
 	args: { muted: v.boolean(), roasterId: v.id("roasters") },
 	handler: async (ctx, args) => {
+		assertWritable();
 		const userId = await requireUserId(ctx);
 		const existing = await ctx.db
 			.query("watches")

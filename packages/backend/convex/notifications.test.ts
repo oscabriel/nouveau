@@ -190,13 +190,31 @@ describe("alert fanout", () => {
 	beforeEach(() => {
 		// performSend reads the API key from the deployment env.
 		process.env.AGENTMAIL_API_KEY = "test-key";
+		process.env.ALERT_EMAILS_ENABLED = "true";
 		vi.useFakeTimers();
 	});
 
 	afterEach(() => {
 		delete process.env.AGENTMAIL_API_KEY;
+		delete process.env.ALERT_EMAILS_ENABLED;
 		vi.useRealTimers();
 		vi.restoreAllMocks();
+	});
+
+	test("with alert emails disabled, nothing sends and no ledger row is written", async () => {
+		delete process.env.ALERT_EMAILS_ENABLED;
+		const fetchSpy = vi.fn();
+		vi.stubGlobal("fetch", fetchSpy);
+		const { dropEventId, t } = await setupFanout();
+
+		await t.mutation(internal.notifications.fanoutEvent, {
+			eventId: dropEventId,
+		});
+
+		const rows = await t.run((ctx) => ctx.db.query("notifications").collect());
+		expect(rows).toHaveLength(0);
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(fetchSpy).not.toHaveBeenCalled();
 	});
 
 	test("a new event enqueues one email and writes the ledger row", async () => {

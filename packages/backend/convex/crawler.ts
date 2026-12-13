@@ -23,6 +23,7 @@ import {
 	extractedProduct,
 	fetchFirstFeedPage,
 	parseProductsJson,
+	PRODUCTS_JSON_PAGE_SIZE,
 	SHOPIFY_FETCH_HEADERS,
 	shopifyProductsUrl,
 	walkFeedPages,
@@ -40,6 +41,7 @@ import {
 	productUrlsFromLinks,
 	sitemapLocations,
 } from "./productPages";
+import { isDemo } from "./readOnly";
 import { confirmShopMarket } from "./shopMarket";
 import type { shopMarketValidator } from "./shopMarket";
 import { sourceModeValidator } from "./sourceMode";
@@ -141,6 +143,10 @@ const commitCatalog = async (
 		...capture,
 		...rejected,
 	});
+	// A demo refresh only updates inventory. Page reads are explicit workbench or agent actions.
+	if (isDemo()) {
+		return;
+	}
 	// The page sweep (ADR-0008) runs behind the commit for the same reason:
 	// a shop or Jev outage during the reads must not fail the crawl, and the
 	// reads are paced by the sweep itself. It runs for product_pages sources
@@ -201,6 +207,7 @@ const captureBody = async (
 	}
 ): Promise<RawCapture | undefined> => {
 	if (
+		isDemo() ||
 		input.text === null ||
 		input.text.length > MAX_RAW_BODY_BYTES ||
 		!shouldStoreRawCapture({
@@ -306,6 +313,16 @@ const parsePage = (text: string): ProductsJsonPage | null => {
 	}
 };
 
+const exceedsDemoBudget = (page: ProductsJsonPage | null): boolean =>
+	isDemo() &&
+	page !== null &&
+	(page.feedCount >= PRODUCTS_JSON_PAGE_SIZE ||
+		page.products.length > 30 ||
+		page.products.reduce(
+			(count, product) => count + product.variants.length,
+			0
+		) > 120);
+
 /**
  * products_json mode: plain fetch first (ADR-0001 primary), Firecrawl scrape
  * as fallback for bot-protected feeds. Shopify caps the feed at 250 items per
@@ -339,7 +356,16 @@ const crawlProductsJson = async (
 	let firstPage = bodyText === null ? null : parsePage(bodyText);
 	let viaFirecrawl = false;
 	let fallbackText: string | null = null;
-	if (firstPage === null || firstPage.products.length === 0) {
+	// Never truncate a feed and mistake omitted lots for missing inventory.
+	if (exceedsDemoBudget(firstPage)) {
+		await failCrawl(ctx, {
+			crawlSourceId: input.crawlSourceId,
+			errorMessage: "Shop exceeds demo catalog limits.",
+			fetchedAt,
+		});
+		return;
+	}
+	if (!isDemo() && (firstPage === null || firstPage.products.length === 0)) {
 		fallbackText = await scrapePageText(ctx, firstUrl);
 		const parsed = fallbackText === null ? null : parsePage(fallbackText);
 		if (parsed !== null && parsed.products.length > 0) {

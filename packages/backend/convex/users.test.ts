@@ -20,15 +20,16 @@ const createUser = (
 	providerAccountId: string
 ) =>
 	t.mutation(internal.users.createUser, {
-		profile: {
-			email: `${providerAccountId}@example.com`,
-			emailVerified: true,
-			id: providerAccountId,
-			name,
-			picture: undefined,
+		method: {
+			name: "google",
+			profile: {
+				email: `${providerAccountId}@example.com`,
+				emailVerified: true,
+				id: providerAccountId,
+				name,
+				picture: undefined,
+			},
 		},
-		provider: "google" as const,
-		providerAccountId,
 	});
 
 describe("user handles", () => {
@@ -99,15 +100,16 @@ describe("user handles", () => {
 			})
 		);
 		const returned = await t.mutation(internal.users.createUser, {
-			profile: {
-				email: "legacy@example.com",
-				emailVerified: true,
-				id: "google-legacy",
-				name: "Grace Hopper",
-				picture: undefined,
+			method: {
+				name: "google",
+				profile: {
+					email: "legacy@example.com",
+					emailVerified: true,
+					id: "google-legacy",
+					name: "Grace Hopper",
+					picture: undefined,
+				},
 			},
-			provider: "google" as const,
-			providerAccountId: "google-legacy",
 		});
 		expect(returned).toBe(legacyId);
 		const user = await t.run((ctx) => ctx.db.get("users", legacyId));
@@ -285,13 +287,13 @@ describe("updateMe (ADR-0011, ADR-0016)", () => {
 	});
 });
 
-describe("profile lookup (logs.profile)", () => {
-	const setupUser = async () => {
-		const { t } = await setup();
-		const userId = await createUser(t, "Ada Lovelace", "google-ada");
-		return { t, userId };
-	};
+const setupUser = async () => {
+	const { t } = await setup();
+	const userId = await createUser(t, "Ada Lovelace", "google-ada");
+	return { t, userId };
+};
 
+describe("profile lookup (logs.profile)", () => {
 	test("resolves by current handle", async () => {
 		const { t, userId } = await setupUser();
 		const profile = await t.query(api.logs.profile, {

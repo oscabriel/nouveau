@@ -8,7 +8,7 @@
 // recommendations.ts and fire from the workpool and the scheduler exactly as
 // they did for the single-call pipeline.
 import { createThread } from "@convex-dev/agent";
-import { stepCountIs } from "ai";
+import { APICallError, stepCountIs } from "ai";
 import { v } from "convex/values";
 
 import { components, internal } from "./_generated/api";
@@ -120,6 +120,7 @@ export const readLot = internalAction({
 export const run = internalAction({
 	args: { attempt: v.number(), runId: v.id("recommendationRuns") },
 	handler: async (ctx, args) => {
+		let providerAuthFailed = false;
 		try {
 			const claimed = await ctx.runMutation(
 				internal.recommendations.claim,
@@ -131,6 +132,7 @@ export const run = internalAction({
 			if (!env.OPENAI_API_KEY) {
 				await ctx.runMutation(internal.recommendations.expire, {
 					...args,
+					providerAuthFailed: true,
 					providerFailed: true,
 				});
 				return null;
@@ -156,6 +158,11 @@ export const run = internalAction({
 				{ threadId },
 				{
 					prompt: buildPrompt(claimed.input.preferences),
+					// Override the SDK default logger: provider errors can contain private input.
+					onError: ({ error }) => {
+						providerAuthFailed =
+							APICallError.isInstance(error) && error.statusCode === 401;
+					},
 					// The reasoning effort the Responses pipeline pinned, and the
 					// no-persistence rule that pipeline kept (store: false, the
 					// user's request and logs must not outlive the run OpenAI-side).
@@ -172,6 +179,14 @@ export const run = internalAction({
 				{ saveStreamDeltas: true }
 			);
 			await result.consumeStream();
+			if (providerAuthFailed) {
+				await ctx.runMutation(internal.recommendations.expire, {
+					...args,
+					providerAuthFailed,
+					providerFailed: true,
+				});
+				return null;
+			}
 			const settled = await ctx.runQuery(
 				internal.recommendations.readRun,
 				args
@@ -200,6 +215,9 @@ export const run = internalAction({
 			);
 			await ctx.runMutation(internal.recommendations.expire, {
 				...args,
+				providerAuthFailed:
+					providerAuthFailed ||
+					(APICallError.isInstance(error) && error.statusCode === 401),
 				providerFailed: true,
 			});
 		}

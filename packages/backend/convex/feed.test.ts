@@ -147,7 +147,11 @@ describe("globalFeed", () => {
 		const productId = await addProduct(t, roasterA);
 		await t.run(async (ctx) => {
 			await ctx.db.patch(productId, {
-				roasterNotes: ["Prunes", "Fig Danish", "Nutmeg"],
+				pageFacts: {
+					tastingNotes: ["Prunes", "Fig Danish"],
+					process: "Washed",
+				},
+				roasterNotes: ["Nutmeg"],
 			});
 		});
 		await addEvent(t, {
@@ -158,6 +162,7 @@ describe("globalFeed", () => {
 		});
 		const [card] = await t.query(api.feed.globalFeed, {});
 		expect(card?.families).toEqual(["fruity", "spices"]);
+		expect(card?.process).toBe("Washed");
 	});
 
 	test("a collapsed event cites the headline size once, first", async () => {

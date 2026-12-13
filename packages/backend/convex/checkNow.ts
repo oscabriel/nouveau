@@ -2,10 +2,11 @@
 // the scheduler's cadence. Same code path as the tick (startCrawl); the new
 // parts are who asks and how often.
 
-import { RateLimiter } from "@convex-dev/rate-limiter";
+import { DAY, RateLimiter } from "@convex-dev/rate-limiter";
 import { v } from "convex/values";
 
 import { components } from "./_generated/api";
+import type { MutationCtx } from "./_generated/server";
 import { internalMutation, mutation } from "./_generated/server";
 import {
 	CHECK_NOW_FRESH_MS,
@@ -16,6 +17,7 @@ import {
 import { startCrawl } from "./crawlSources";
 import { isCrawlRunning } from "./health";
 import { requireUserId } from "./identity";
+import { assertWritable, isDemo } from "./readOnly";
 
 const limiter = new RateLimiter(components.rateLimiter, {
 	// One source is checked at most once per window, whoever asks.
@@ -31,7 +33,12 @@ const limiter = new RateLimiter(components.rateLimiter, {
 		period: CHECK_NOW_USER_PERIOD_MS,
 		rate: CHECK_NOW_USER_RATE,
 	},
+	demoChecks: { kind: "fixed window", period: DAY, rate: 24 },
 });
+
+// A full refresh shares its daily allowance with individual checks.
+export const reserveDemoChecks = (ctx: MutationCtx, count: number) =>
+	limiter.limit(ctx, "demoChecks", { count });
 
 /**
  * Operator tool: start a crawl now, no quota. Refuses only a source whose
@@ -69,6 +76,7 @@ const requestCheckResult = v.union(
 export const requestCheck = mutation({
 	args: { roasterId: v.id("roasters") },
 	handler: async (ctx, args) => {
+		assertWritable();
 		const userId = await requireUserId(ctx);
 		const source = await ctx.db
 			.query("crawlSources")
@@ -99,6 +107,12 @@ export const requestCheck = mutation({
 		});
 		if (!perSource.ok) {
 			return { retryAfter: perSource.retryAfter, status: "limited" as const };
+		}
+		if (isDemo()) {
+			const daily = await reserveDemoChecks(ctx, 1);
+			if (!daily.ok) {
+				return { retryAfter: daily.retryAfter, status: "limited" as const };
+			}
 		}
 		await limiter.limit(ctx, "checkNowUser", { key: userId });
 		await startCrawl(ctx, source, now);

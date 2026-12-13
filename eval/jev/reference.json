@@ -1,0 +1,822 @@
+[
+	{
+		"id": 1285,
+		"shop": "sightglasscoffee.com",
+		"title": "Costa Rica, Aquiares Estate Red Honey, Diego Robelo",
+		"hash": "2d22707390f21e984f7f47114d8e3858b046023d45a89ab3b6d8d160d149d837",
+		"coffee": true,
+		"closed": {
+			"originCountry": "costa_rica",
+			"altitudeBand": "from_1000_to_1400",
+			"roastLevelBand": "medium_light",
+			"processFamily": "honey"
+		},
+		"open": {
+			"region": ["Turrialba", "Santa Rosa"],
+			"producer": ["Diego Robelo", "Aquiares Estate"],
+			"process": ["Red Honey"],
+			"elevation": ["1200"],
+			"tastingNotes": ["Pluot", "Mandarin Orange", "Muscat Grape"]
+		}
+	},
+	{
+		"id": 1286,
+		"shop": "sightglasscoffee.com",
+		"title": "Kenya, Kiangoi AA, Kirinyaga",
+		"hash": "6e181bce0fad7f2eb37dc062452a7120e5a155885d60e18d349921624abf1863",
+		"coffee": true,
+		"closed": {
+			"originCountry": "kenya",
+			"altitudeBand": "from_1400_to_1800",
+			"roastLevelBand": "medium_light",
+			"processFamily": "washed"
+		},
+		"open": {
+			"region": ["Kirinyaga"],
+			"producer": ["Kiangoi factory"],
+			"process": ["Washed"],
+			"elevation": ["1600"],
+			"tastingNotes": ["Black Currant", "Ruby Grapefruit", "Molasses"]
+		}
+	},
+	{
+		"id": 1287,
+		"shop": "sightglasscoffee.com",
+		"title": "Mexico, Rancho La Perla, Antonia Fuentes",
+		"hash": "4d914177d8c172586bbab90dcca23cd4651062b580bb5002e7d4b00ee00cd106",
+		"coffee": true,
+		"closed": {
+			"originCountry": "mexico",
+			"altitudeBand": "from_1400_to_1800",
+			"roastLevelBand": "medium_light",
+			"processFamily": "washed"
+		},
+		"open": {
+			"region": ["Oaxaca", "Sierra Sur", "San Juan Ozolotepec"],
+			"producer": ["Antonia Fuentes", "Rancho La Perla"],
+			"process": ["Washed"],
+			"elevation": ["1500-1600"],
+			"tastingNotes": ["Pear", "Apricot", "Toffee", "red fruit", "caramel"]
+		}
+	},
+	{
+		"id": 1289,
+		"shop": "sightglasscoffee.com",
+		"title": "Ethiopia, Worka Chelbessa, Yirgacheffe, Organic",
+		"hash": "d0ea7665387b05ecc08865352738531becc08954fc82d53c59de111c1c17c1f3",
+		"coffee": true,
+		"closed": {
+			"originCountry": "ethiopia",
+			"altitudeBand": "from_1800_to_2200",
+			"roastLevelBand": "light",
+			"processFamily": "washed"
+		},
+		"open": {
+			"region": ["Gedeb", "Yirgacheffe"],
+			"producer": ["Worka Chelbessa Washing Station"],
+			"process": ["Washed"],
+			"elevation": ["1900-2200"],
+			"tastingNotes": ["Peach", "Boysenberry", "Elderflower", "berry", "floral"]
+		}
+	},
+	{
+		"id": 1290,
+		"shop": "sightglasscoffee.com",
+		"title": "The Sweet Spot Gift Set",
+		"hash": "315c9b52e49ed2d27fc29825783c9a238ea07d4132759702ed759abb92fbde77",
+		"coffee": false
+	},
+	{
+		"id": 1292,
+		"shop": "sightglasscoffee.com",
+		"title": "Autumnal Equinox",
+		"hash": "59b6374622e52a3ec02fa12db111fcb34b49e2fab7807a890e7c4c906eac6472",
+		"coffee": true,
+		"closed": {
+			"originCountry": "honduras",
+			"altitudeBand": "from_1400_to_1800",
+			"roastLevelBand": "medium",
+			"processFamily": "mixed"
+		},
+		"open": {
+			"region": ["Santa Barbara"],
+			"producer": [],
+			"process": ["Washed & Honey", "washed and natural"],
+			"elevation": ["1450-1600"],
+			"tastingNotes": ["Cranberry", "Raisin", "Cocoa Nib"]
+		}
+	},
+	{
+		"id": 1293,
+		"shop": "sightglasscoffee.com",
+		"title": "Fellow Carter Move Mug",
+		"hash": "096a0e130b234176e939617d8ef6dfc540875b8ca5852c149789d7ac694bed7e",
+		"coffee": false
+	},
+	{
+		"id": 1299,
+		"shop": "sightglasscoffee.com",
+		"title": "Colombia, Finca Alcatraz, Wilfredo Ule Vargas, Pink Bourbon",
+		"hash": "f3d96bf5cf4025e3198ea24f2c402cb3bbe1f74cb8b5f9ddb5809736a2283f02",
+		"coffee": true,
+		"closed": {
+			"originCountry": "colombia",
+			"altitudeBand": "from_1400_to_1800",
+			"roastLevelBand": "light",
+			"processFamily": "washed"
+		},
+		"open": {
+			"region": ["Oporapa", "Huila"],
+			"producer": ["Wilfredo Ule Vargas", "Finca Alcatraz"],
+			"process": ["Washed"],
+			"elevation": ["1780"],
+			"tastingNotes": ["Lychee", "Kumquat", "Wildflower Honey"]
+		}
+	},
+	{
+		"id": 1303,
+		"shop": "sightglasscoffee.com",
+		"title": "Honduras, Nueva Esperanza, David Muñoz",
+		"hash": "ae965b94b274cd2424f6ae9c0cc518a7b622bfb1e184c45d08ee06dd3ec51e92",
+		"coffee": true,
+		"closed": {
+			"originCountry": "honduras",
+			"altitudeBand": "from_1400_to_1800",
+			"roastLevelBand": "light",
+			"processFamily": "washed"
+		},
+		"open": {
+			"region": ["El Cielito", "Santa Barbara"],
+			"producer": ["David Muñoz", "Nueva Esperanza"],
+			"process": ["Washed"],
+			"elevation": ["1550-1600"],
+			"tastingNotes": ["Blackberry", "Caramel", "Cacao Nib"]
+		}
+	},
+	{
+		"id": 1306,
+		"shop": "sightglasscoffee.com",
+		"title": "Coffee Gift Subscriptions",
+		"hash": "8c80ae2a3820d6fe5c4236c3a0b8bde0e66f664e3556de2c669a24d94a85f77c",
+		"coffee": false
+	},
+	{
+		"id": 1317,
+		"shop": "sightglasscoffee.com",
+		"title": "Sightglass Instant: Blueboon",
+		"hash": "d2e5424a3916ef86c100752c5e1ea334e1227092696264c4ffae85bd760bb67f",
+		"coffee": true,
+		"closed": {
+			"originCountry": "blend",
+			"altitudeBand": "not_stated",
+			"roastLevelBand": "not_stated",
+			"processFamily": "washed"
+		},
+		"open": {
+			"region": [],
+			"producer": [],
+			"process": ["Washed"],
+			"elevation": [],
+			"tastingNotes": ["Milk Chocolate", "Mandarin", "Honeysuckle"]
+		}
+	},
+	{
+		"id": 1324,
+		"shop": "sightglasscoffee.com",
+		"title": "Microdose Half-Caf",
+		"hash": "f6df1c2b64c2969048617a2ecc7b453faf92cb7d58032674e1832f5b537f0391",
+		"coffee": true,
+		"closed": {
+			"originCountry": "blend",
+			"altitudeBand": "not_stated",
+			"roastLevelBand": "medium",
+			"processFamily": "washed"
+		},
+		"open": {
+			"region": [],
+			"producer": [],
+			"process": ["Washed & Mountain Water Process"],
+			"elevation": [],
+			"tastingNotes": ["Dried Apricot", "Poached Pear", "Toasted Hazelnut"]
+		}
+	},
+	{
+		"id": 1332,
+		"shop": "sightglasscoffee.com",
+		"title": "Hunky Dory Decaf",
+		"hash": "dd09d3ce0eb236989c21a120848bd9e99a6da892ae29142aa67b0177447037ec",
+		"coffee": true,
+		"closed": {
+			"originCountry": "blend",
+			"altitudeBand": "not_stated",
+			"roastLevelBand": "medium",
+			"processFamily": "washed"
+		},
+		"open": {
+			"region": [],
+			"producer": [],
+			"process": ["Washed", "Swiss Water Process"],
+			"elevation": [],
+			"tastingNotes": ["Toffee", "Red Grape", "Bergamot"]
+		}
+	},
+	{
+		"id": 1339,
+		"shop": "sightglasscoffee.com",
+		"title": "Owl's Howl",
+		"hash": "e044121c167bd99043ab20265de8cc93348c5c48b4c2e1d7d58f15d8a9ee0776",
+		"coffee": true,
+		"closed": {
+			"originCountry": "blend",
+			"altitudeBand": "not_stated",
+			"roastLevelBand": "medium",
+			"processFamily": "washed"
+		},
+		"open": {
+			"region": [],
+			"producer": [],
+			"process": ["Washed"],
+			"elevation": [],
+			"tastingNotes": ["Cacao Nib", "Stone Fruit", "Candied Orange Peel"]
+		}
+	},
+	{
+		"id": 706,
+		"shop": "seycoffee.com",
+		"title": "2026 Danche, 2nd Selection - Ethiopia",
+		"hash": "bfa32d5ad81fa9dafd6ee22659632ccd16eed1c9f1dac34f0bcf576de0b8e4ce",
+		"coffee": true,
+		"closed": {
+			"originCountry": "ethiopia",
+			"altitudeBand": "above_2200",
+			"roastLevelBand": "not_stated",
+			"processFamily": "washed"
+		},
+		"open": {
+			"region": ["Gedeb", "Gedeo"],
+			"producer": ["Danche", "Neguesse Debela"],
+			"process": ["Washed"],
+			"elevation": ["2200"],
+			"tastingNotes": ["bergamot", "watermelon", "peach"]
+		}
+	},
+	{
+		"id": 708,
+		"shop": "seycoffee.com",
+		"title": "2026 David Berrio; La Casita, Surprise Encore - Colombia",
+		"hash": "b79340f13c843cb3472d43bb21bf22c1e72f4be66120bf537a527323e0f1d927",
+		"coffee": true,
+		"closed": {
+			"originCountry": "colombia",
+			"altitudeBand": "from_1800_to_2200",
+			"roastLevelBand": "not_stated",
+			"processFamily": "washed"
+		},
+		"open": {
+			"region": ["Urrao", "Antioquia"],
+			"producer": ["David Berrio", "La Casita"],
+			"process": ["Washed"],
+			"elevation": ["2100"],
+			"tastingNotes": ["peach", "melon", "red tea", "florality"]
+		}
+	},
+	{
+		"id": 714,
+		"shop": "seycoffee.com",
+		"title": "2026 Gerald Njagi; Kambarare - Kenya",
+		"hash": "cbfb5b8b6ffb4921dde7497197f174b42457a15ab61f0924888db79c11b9d814",
+		"coffee": true,
+		"closed": {
+			"originCountry": "kenya",
+			"altitudeBand": "from_1800_to_2200",
+			"roastLevelBand": "not_stated",
+			"processFamily": "washed"
+		},
+		"open": {
+			"region": ["Kirinyaga"],
+			"producer": ["Gerald Njagi", "Kambarare"],
+			"process": ["Washed"],
+			"elevation": ["1950"],
+			"tastingNotes": ["hibiscus", "grapefruit", "currants"]
+		}
+	},
+	{
+		"id": 720,
+		"shop": "seycoffee.com",
+		"title": "2026 Mbature Family; Kamavindi Estate, Gesha - Kenya",
+		"hash": "8f77de5026384f17186f7540288f8c3a947fadcc1f0c2608ae24860ac677f1b2",
+		"coffee": true,
+		"closed": {
+			"originCountry": "kenya",
+			"altitudeBand": "from_1400_to_1800",
+			"roastLevelBand": "not_stated",
+			"processFamily": "washed"
+		},
+		"open": {
+			"region": ["Embu"],
+			"producer": ["Mbature Family", "Kamavindi Estate", "Peter Mbature"],
+			"process": ["Washed"],
+			"elevation": ["1680"],
+			"tastingNotes": ["sencha", "white florals", "melon"]
+		}
+	},
+	{
+		"id": 724,
+		"shop": "seycoffee.com",
+		"title": "2026 Pepe & Jose Jijón And Francisco Vintimilla; Putushio, 2nd Harvest - Ecuador",
+		"hash": "75fd1640eea3a99bad34ed420c8478c245a60eae2288861a2e592b2a7d08a49a",
+		"coffee": true,
+		"closed": {
+			"originCountry": "ecuador",
+			"altitudeBand": "not_stated",
+			"roastLevelBand": "not_stated",
+			"processFamily": "not_stated"
+		},
+		"open": {
+			"region": [],
+			"producer": ["Pepe & Jose Jijón", "Francisco Vintimilla", "Putushio"],
+			"process": [],
+			"elevation": [],
+			"tastingNotes": ["orange blossom", "mandarin", "cooked pear"]
+		}
+	},
+	{
+		"id": 741,
+		"shop": "seycoffee.com",
+		"title": "2026 Rolando Ramirez; El Mirador - Peru",
+		"hash": "341413ecf503a3a8a92aebf131019dd7282fcf2ef026bf0aacf6e319b983e719",
+		"coffee": true,
+		"closed": {
+			"originCountry": "peru",
+			"altitudeBand": "from_1800_to_2200",
+			"roastLevelBand": "not_stated",
+			"processFamily": "washed"
+		},
+		"open": {
+			"region": ["Santa Teresa", "La Convención", "Cusco"],
+			"producer": ["Rolando Ramirez", "El Mirador"],
+			"process": ["Washed"],
+			"elevation": ["2000"],
+			"tastingNotes": ["white florals", "tea", "ripe stone fruit"]
+		}
+	},
+	{
+		"id": 770,
+		"shop": "seycoffee.com",
+		"title": "2026 Ibonia Estate; AB Separation - Kenya",
+		"hash": "0075bebd123a2ceb06728df0d2b54c06cbfd74a261642e0d09ca809030c991bb",
+		"coffee": true,
+		"closed": {
+			"originCountry": "kenya",
+			"altitudeBand": "from_1400_to_1800",
+			"roastLevelBand": "not_stated",
+			"processFamily": "washed"
+		},
+		"open": {
+			"region": ["Kiambu"],
+			"producer": ["Ibonia Estate"],
+			"process": ["Washed"],
+			"elevation": ["1700"],
+			"tastingNotes": ["hibiscus", "blackcurrant", "rosehips"]
+		}
+	},
+	{
+		"id": 775,
+		"shop": "seycoffee.com",
+		"title": "2026 Danche, White Honey - Ethiopia",
+		"hash": "9b217d91102ceacf3cf7bd99cbf66d088d74eeebff52d09e8f094450dc9f429f",
+		"coffee": true,
+		"closed": {
+			"originCountry": "ethiopia",
+			"altitudeBand": "above_2200",
+			"roastLevelBand": "not_stated",
+			"processFamily": "honey"
+		},
+		"open": {
+			"region": ["Gedeb", "Gedeo"],
+			"producer": ["Danche", "Neguesse Debela"],
+			"process": ["White Honey"],
+			"elevation": ["2200"],
+			"tastingNotes": ["peach tea", "watermelon", "Key lime"]
+		}
+	},
+	{
+		"id": 791,
+		"shop": "seycoffee.com",
+		"title": "2026 Ninga; Bumba Hill, May 15th Harvest - Burundi",
+		"hash": "d8d2959ffaf8b52e54b39fc07caec5ce32ffe6fbbb1f6da99cd0301b1cc047b1",
+		"coffee": true,
+		"closed": {
+			"originCountry": "burundi",
+			"altitudeBand": "from_1800_to_2200",
+			"roastLevelBand": "not_stated",
+			"processFamily": "washed"
+		},
+		"open": {
+			"region": ["Kayanza", "Bumba Hill"],
+			"producer": ["Ninga", "Long Miles Coffee Project"],
+			"process": ["Washed"],
+			"elevation": ["1900"],
+			"tastingNotes": ["dried berries", "spice", "orange marmalade"]
+		}
+	},
+	{
+		"id": 799,
+		"shop": "seycoffee.com",
+		"title": "2026 Perlitas - Colombia",
+		"hash": "0589129d571ac6bd421bbfa2caa022461e16887bf408eaa8e9e8c487162936fe",
+		"coffee": true,
+		"closed": {
+			"originCountry": "colombia",
+			"altitudeBand": "from_1800_to_2200",
+			"roastLevelBand": "not_stated",
+			"processFamily": "washed"
+		},
+		"open": {
+			"region": ["Urrao"],
+			"producer": ["Perlitas"],
+			"process": ["Washed"],
+			"elevation": ["2000"],
+			"tastingNotes": [
+				"yellow tropical fruit",
+				"jam-like sweetness",
+				"fresh hops"
+			]
+		}
+	},
+	{
+		"id": 1,
+		"shop": "onyxcoffeelab.com",
+		"title": "El Salvador Santa Rosa Honey",
+		"hash": "cca8278987f5e4957e50a819401f9f358007a18df8ef283520dd59cc962d8374",
+		"coffee": true,
+		"closed": {
+			"originCountry": "el_salvador",
+			"altitudeBand": "from_1400_to_1800",
+			"roastLevelBand": "light",
+			"processFamily": "honey"
+		},
+		"open": {
+			"region": [],
+			"producer": ["Finca Santa Rosa", "Raul"],
+			"process": ["Red Honey"],
+			"elevation": ["1650"],
+			"tastingNotes": ["Red Grape", "Rose", "Mullberry", "Vanilla"]
+		}
+	},
+	{
+		"id": 3,
+		"shop": "onyxcoffeelab.com",
+		"title": "8oz GaeaStar Cups Case Pack",
+		"hash": "ca605a9c74380b7aab477293ad273878d5b41e1dcd9a7644aeb19e1cdabbf195",
+		"coffee": false
+	},
+	{
+		"id": 8,
+		"shop": "onyxcoffeelab.com",
+		"title": "Kenya Kamunyaka AA",
+		"hash": "311690951cb431ef1019f8ec92f01b7151f492b3773f2d73d9029a01313dcadd",
+		"coffee": true,
+		"closed": {
+			"originCountry": "kenya",
+			"altitudeBand": "from_1800_to_2200",
+			"roastLevelBand": "medium",
+			"processFamily": "washed"
+		},
+		"open": {
+			"region": ["central highlands"],
+			"producer": ["Kamunyaka", "Iria-Ini Farmers Cooperative Society"],
+			"process": ["Dry Washed"],
+			"elevation": ["1800", "1700"],
+			"tastingNotes": ["Grapefruit", "Brown Sugar", "Kumquat", "Mulling Spice"]
+		}
+	},
+	{
+		"id": 10,
+		"shop": "onyxcoffeelab.com",
+		"title": "Kenya Kiamwangi Natural",
+		"hash": "fba0e76ddae37c76f4095ae34c4dbf90f33f95e8de24e51f9d647356c9fa57e4",
+		"coffee": true,
+		"closed": {
+			"originCountry": "kenya",
+			"altitudeBand": "from_1400_to_1800",
+			"roastLevelBand": "light",
+			"processFamily": "natural"
+		},
+		"open": {
+			"region": [],
+			"producer": ["Iria-Ini Farmers Cooperative Society"],
+			"process": ["Natural"],
+			"elevation": ["1750"],
+			"tastingNotes": ["Pineapple", "Apple Tart", "Hibiscus", "Nutmeg"]
+		}
+	},
+	{
+		"id": 14,
+		"shop": "onyxcoffeelab.com",
+		"title": "India Ratnagiri Thermal-Shock",
+		"hash": "0e2aec8a16ab559532c894f82484276279c3192c95a90e3aadc450eca5028992",
+		"coffee": true,
+		"closed": {
+			"originCountry": "india",
+			"altitudeBand": "from_1000_to_1400",
+			"roastLevelBand": "light",
+			"processFamily": "anaerobic_or_experimental"
+		},
+		"open": {
+			"region": ["Chikmagalur"],
+			"producer": ["Ratnagiri Estate", "Ashok Patre"],
+			"process": ["Thermal-Shock"],
+			"elevation": ["1340"],
+			"tastingNotes": ["Hibiscus", "Peach", "Winey", "Chocolate Cookie"]
+		}
+	},
+	{
+		"id": 20,
+		"shop": "onyxcoffeelab.com",
+		"title": "Morning Mayhem",
+		"hash": "77c9c8207af6b690941e013da4016f738c3dc73ea9b303592c3b196803c9f00d",
+		"coffee": true,
+		"closed": {
+			"originCountry": "blend",
+			"altitudeBand": "from_1800_to_2200",
+			"roastLevelBand": "light",
+			"processFamily": "washed"
+		},
+		"open": {
+			"region": [],
+			"producer": [],
+			"process": ["Washed"],
+			"elevation": ["1950"],
+			"tastingNotes": ["Berries", "Stone Fruit", "Earl Grey", "Honeysuckle"]
+		}
+	},
+	{
+		"id": 26,
+		"shop": "onyxcoffeelab.com",
+		"title": "Who We Are Hat",
+		"hash": "f5e4dc0aa13a96aca47bd4dbaae8e33c28f5da26762b3c46e7852a15cacaac45",
+		"coffee": false
+	},
+	{
+		"id": 32,
+		"shop": "onyxcoffeelab.com",
+		"title": "Philos",
+		"hash": "a4ccff086db662e7fc5488887d9ee9745f2d85b5562ae3835b9905fa23905614",
+		"coffee": false
+	},
+	{
+		"id": 58,
+		"shop": "onyxcoffeelab.com",
+		"title": "Instant Guatemala Finca Pampojila",
+		"hash": "40cc7a2a73bf22b0b385b462d75b598d248d0bebd805bcdc8349a854250eef65",
+		"coffee": true,
+		"closed": {
+			"originCountry": "guatemala",
+			"altitudeBand": "from_1400_to_1800",
+			"roastLevelBand": "not_stated",
+			"processFamily": "natural"
+		},
+		"open": {
+			"region": ["Lake Atitlán"],
+			"producer": ["Finca Pampojila", "Herrera family"],
+			"process": ["Natural"],
+			"elevation": ["1500"],
+			"tastingNotes": ["Green Apple", "Jasmine", "Pineapple", "Cacao"]
+		}
+	},
+	{
+		"id": 81,
+		"shop": "onyxcoffeelab.com",
+		"title": "Cafe Expressions",
+		"hash": "4824e12b4a532b32d305a6271756c98ed4a72db9d3fb748ebb4514012574b551",
+		"coffee": false
+	},
+	{
+		"id": 83,
+		"shop": "onyxcoffeelab.com",
+		"title": "Decaf Ethiopia Suke Quto",
+		"hash": "21d75ead7f40c9f534eb3507521b6cb0dbcfa1426e2a02bf11012468f26379a9",
+		"coffee": true,
+		"closed": {
+			"originCountry": "ethiopia",
+			"altitudeBand": "from_1800_to_2200",
+			"roastLevelBand": "medium",
+			"processFamily": "natural"
+		},
+		"open": {
+			"region": ["Guji"],
+			"producer": ["Suke Quto Farm", "Tesfaye Bekele"],
+			"process": ["Natural", "Swiss Water"],
+			"elevation": ["2000"],
+			"tastingNotes": ["Apple", "Baker's Chocolate", "Orange"]
+		}
+	},
+	{
+		"id": 90,
+		"shop": "onyxcoffeelab.com",
+		"title": "Nepal Sindhupalchowk Paachpokhari Co-Ferment",
+		"hash": "bf2c525edfbc61d4d7a4ef8f0c1a369e1624e6e801838d8083b0cadb8d03a226",
+		"coffee": true,
+		"closed": {
+			"originCountry": "other_country",
+			"altitudeBand": "from_1000_to_1400",
+			"roastLevelBand": "light",
+			"processFamily": "anaerobic_or_experimental"
+		},
+		"open": {
+			"region": ["Sindhupalchowk", "Paachpokhari"],
+			"producer": [],
+			"process": ["Innoculated", "Washed", "mixed fruit co-ferment"],
+			"elevation": ["1300"],
+			"tastingNotes": ["Pomegranate", "Lychee", "Pomelo", "Dark Chocolate"]
+		}
+	},
+	{
+		"id": 100,
+		"shop": "onyxcoffeelab.com",
+		"title": "Colombia La Riviera Sudan Rume",
+		"hash": "e84cf4dcfed3bb3c602f2fa3dc52fc43b106da53b7321c53e933a175a47cbd75",
+		"coffee": true,
+		"closed": {
+			"originCountry": "colombia",
+			"altitudeBand": "from_1400_to_1800",
+			"roastLevelBand": "light",
+			"processFamily": "anaerobic_or_experimental"
+		},
+		"open": {
+			"region": ["Santa Rosa de Cabal", "Risaralda"],
+			"producer": ["La Riviera", "Julio Madrid", "Julio Quiceno"],
+			"process": ["Anaerobic Washed"],
+			"elevation": ["1750"],
+			"tastingNotes": ["Lychee", "Pineapple", "Floral Honey", "Vanilla"]
+		}
+	},
+	{
+		"id": 1736,
+		"shop": "tandemcoffee.com",
+		"title": "Tima - Guji, Ethiopia",
+		"hash": "ffb7b90bc622fc70d5fe2b232d652c83ec021c6a99bf90da8392bf08ce3d409e",
+		"coffee": true,
+		"closed": {
+			"originCountry": "ethiopia",
+			"altitudeBand": "from_1800_to_2200",
+			"roastLevelBand": "not_stated",
+			"processFamily": "washed"
+		},
+		"open": {
+			"region": ["Guji", "Tima"],
+			"producer": ["Ture Waji", "Weessi washing station"],
+			"process": ["Washed"],
+			"elevation": ["2000-2150"],
+			"tastingNotes": ["Citrus Oil", "Green Grape", "Lemongrass", "citrus"]
+		}
+	},
+	{
+		"id": 1737,
+		"shop": "tandemcoffee.com",
+		"title": "Kivanga - Kenya",
+		"hash": "3bc584c331de30d8fe9f037417a5644c6ea366e260d9bd0bb2588a5bd4a6928f",
+		"coffee": true,
+		"closed": {
+			"originCountry": "kenya",
+			"altitudeBand": "from_1800_to_2200",
+			"roastLevelBand": "not_stated",
+			"processFamily": "washed"
+		},
+		"open": {
+			"region": ["Embu"],
+			"producer": ["Morris Njage", "Kivanga Estate"],
+			"process": ["Washed"],
+			"elevation": ["1800"],
+			"tastingNotes": [
+				"Blood Orange",
+				"Elderberry",
+				"Clove Tea",
+				"cranberry",
+				"currant",
+				"candied ginger",
+				"citrus"
+			]
+		}
+	},
+	{
+		"id": 1738,
+		"shop": "tandemcoffee.com",
+		"title": "Slate Blue Circle Logo Dad Hat",
+		"hash": "9fa3bb8a7b20cff15bba1d496165a7b5e9988b6858e8d99b6f5caf3de646a063",
+		"coffee": false
+	},
+	{
+		"id": 1739,
+		"shop": "tandemcoffee.com",
+		"title": "Java Circle Logo Dad Hat",
+		"hash": "a493af05b21439d5c7e51adbf398971d2dfda4676717b67eb60c6e302a39e2b1",
+		"coffee": false
+	},
+	{
+		"id": 1740,
+		"shop": "tandemcoffee.com",
+		"title": "Alejandrina Maytan - Peru",
+		"hash": "b08dc37b1a9b133f43c7a699eea24fa948b689017052f1d1d401dd07727511a4",
+		"coffee": true,
+		"closed": {
+			"originCountry": "peru",
+			"altitudeBand": "above_2200",
+			"roastLevelBand": "not_stated",
+			"processFamily": "washed"
+		},
+		"open": {
+			"region": ["Inkawasi", "Cusco", "Inkawasi Valley"],
+			"producer": ["Alejandrina Maytan", "Kukipata"],
+			"process": ["Washed"],
+			"elevation": ["2280"],
+			"tastingNotes": ["Rose", "Mango", "Strawberry"]
+		}
+	},
+	{
+		"id": 1741,
+		"shop": "tandemcoffee.com",
+		"title": "Hamasho Borena - Ethiopia",
+		"hash": "caeaccf8b061327ba7c19bb2d058c2ad43edbe24490d9da042a7bcdad3eda13a",
+		"coffee": true,
+		"closed": {
+			"originCountry": "ethiopia",
+			"altitudeBand": "above_2200",
+			"roastLevelBand": "not_stated",
+			"processFamily": "anaerobic_or_experimental"
+		},
+		"open": {
+			"region": [
+				"Bensa",
+				"Sidama",
+				"Bombe Mountains",
+				"Bombe Chilaka",
+				"Hamasho",
+				"Keramo"
+			],
+			"producer": [
+				"Hamasho Washing Station",
+				"161 Smallholder Farmers",
+				"Asefa Dukamo"
+			],
+			"process": ["Anaerobic Washed"],
+			"elevation": ["2300-2400"],
+			"tastingNotes": [
+				"Jasmine",
+				"Lime Curd",
+				"White Peach",
+				"candied citrus",
+				"ripe tropicals"
+			]
+		}
+	},
+	{
+		"id": 1742,
+		"shop": "tandemcoffee.com",
+		"title": "Baratza Ring Burr Holder",
+		"hash": "f5a79bfb520ff1bff568eb571a05317a2788789dd28dbe77b2f4f23231358b4e",
+		"coffee": false
+	},
+	{
+		"id": 1743,
+		"shop": "tandemcoffee.com",
+		"title": "Tandem World Voyageur - 50 Pack",
+		"hash": "83013b35f927bb2d1030d41ba73362de2ed1a47f9e13ecf4b5e262ff5b03dc32",
+		"coffee": false
+	},
+	{
+		"id": 1744,
+		"shop": "tandemcoffee.com",
+		"title": "Tandem Metal Long Sleeve",
+		"hash": "9aad9ee7aed514bff2719a45c3eba980dcb1d1c3f1019aa34847eb62a9306951",
+		"coffee": false
+	},
+	{
+		"id": 1745,
+		"shop": "tandemcoffee.com",
+		"title": "Kambarare - Kenya",
+		"hash": "7d46db197cd0fc7063c105d2654da091d85397d3820be7d77c09d1d3f7059fa4",
+		"coffee": true,
+		"closed": {
+			"originCountry": "kenya",
+			"altitudeBand": "from_1800_to_2200",
+			"roastLevelBand": "not_stated",
+			"processFamily": "washed"
+		},
+		"open": {
+			"region": ["Kirinyaga"],
+			"producer": ["Gerald Njagi", "Kambarare"],
+			"process": ["Washed"],
+			"elevation": ["1950"],
+			"tastingNotes": [
+				"Mango Nectar",
+				"Tart Cherry",
+				"Tangerine",
+				"tart red fruit",
+				"fresh citrus",
+				"tropical nectar"
+			]
+		}
+	}
+]

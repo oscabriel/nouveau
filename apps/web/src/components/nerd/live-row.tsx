@@ -4,11 +4,11 @@ import type { Run } from "./stat-strip";
 
 /** The six cells of the track, in pipeline order (ADR-0018). */
 export const STAGES = [
-	{ key: "feed", label: "Feed", what: "the shop feed's regex pass on the lot" },
+	{ key: "feed", label: "Feed", what: "Previous feed classification" },
 	{
 		key: "gate",
-		label: "Gate",
-		what: "the shadow gate's answer, when one exists",
+		label: "Prior",
+		what: "Prior coffee check, if recorded",
 	},
 	{
 		key: "page",
@@ -22,7 +22,7 @@ export const STAGES = [
 	},
 	{
 		key: "cut",
-		label: "Cut",
+		label: "Check",
 		what: "the verifier trims each pick to a value or drops it",
 	},
 	{
@@ -75,14 +75,14 @@ export const StageTrack = ({ run }: { run: Run }) => {
 	const now = useTicker(running && run.currentStage !== undefined);
 	const active = stageIndex(run.currentStage);
 	return (
-		<ol aria-label="Stage track" className="grid grid-cols-6">
+		<ol aria-label="Stage track" className="grid grid-cols-3 sm:grid-cols-6">
 			{STAGES.map((stage, i) => {
 				const isActive = running && i === active;
 				const passed = running && active > i;
 				return (
 					<li
 						aria-current={isActive ? "step" : undefined}
-						className={`label-caps flex items-center gap-1.5 border-t py-2 pr-2 text-[10px] ${
+						className={`label-caps flex flex-wrap items-center gap-1 border-t py-2 pr-2 text-[10px] ${
 							isActive || passed ? "text-foreground" : "text-muted-foreground"
 						} ${isActive ? "border-foreground" : ""}`}
 						key={stage.key}

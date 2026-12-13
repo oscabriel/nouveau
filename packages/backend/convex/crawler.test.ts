@@ -495,3 +495,53 @@ describe("detectSourceMode", () => {
 		expect(roaster?.websiteUrl).toBe("https://www.shop.example.com");
 	});
 });
+
+const demoFeed = (count: number) => ({
+	products: Array.from({ length: count }, (_, index) => ({
+		handle: `ethiopia-${index}`,
+		id: index + 1,
+		product_type: "Coffee",
+		title: `Ethiopia ${index}`,
+		variants: [
+			{
+				available: true,
+				grams: 340,
+				id: index + 1,
+				price: "22.00",
+				title: "12oz",
+			},
+		],
+	})),
+});
+describe("demo feed budget", () => {
+	test("a complete feed commits without captures, sweeps or shadow jobs", async () => {
+		vi.stubEnv("DEMO_PRESENTER", "demo@example.com");
+		const fx = await setup("products_json");
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(() => json(demoFeed(1)))
+		);
+		await crawl(fx);
+		const { products } = await readAll(fx);
+		expect(products).toHaveLength(1);
+		await fx.t.run(async (ctx) => {
+			expect(await ctx.db.query("rawCaptures").first()).toBeNull();
+			expect(
+				await ctx.db.system.query("_scheduled_functions").first()
+			).toBeNull();
+			expect(await ctx.db.system.query("_storage").first()).toBeNull();
+		});
+	});
+	test("a feed beyond the cap fails before upserting partial inventory", async () => {
+		vi.stubEnv("DEMO_PRESENTER", "demo@example.com");
+		const fx = await setup("products_json");
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(() => json(demoFeed(31)))
+		);
+		await crawl(fx);
+		const { source, products } = await readAll(fx);
+		expect(source?.health).toBe("crawl_failed");
+		expect(products).toHaveLength(0);
+	});
+});

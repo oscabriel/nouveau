@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as archiveCleanup from "../archiveCleanup.js";
 import type * as auth from "../auth.js";
 import type * as catalogSearch from "../catalogSearch.js";
 import type * as checkNow from "../checkNow.js";
@@ -35,9 +36,12 @@ import type * as lots from "../lots.js";
 import type * as nerdStuff from "../nerdStuff.js";
 import type * as notifications from "../notifications.js";
 import type * as pageFacts from "../pageFacts.js";
+import type * as pageQuestions from "../pageQuestions.js";
 import type * as pipelineTrace from "../pipelineTrace.js";
 import type * as platform from "../platform.js";
+import type * as producers from "../producers.js";
 import type * as productPages from "../productPages.js";
+import type * as readOnly from "../readOnly.js";
 import type * as recommendationAgent from "../recommendationAgent.js";
 import type * as recommendationCatalog from "../recommendationCatalog.js";
 import type * as recommendationRules from "../recommendationRules.js";
@@ -67,6 +71,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  archiveCleanup: typeof archiveCleanup;
   auth: typeof auth;
   catalogSearch: typeof catalogSearch;
   checkNow: typeof checkNow;
@@ -94,9 +99,12 @@ declare const fullApi: ApiFromModules<{
   nerdStuff: typeof nerdStuff;
   notifications: typeof notifications;
   pageFacts: typeof pageFacts;
+  pageQuestions: typeof pageQuestions;
   pipelineTrace: typeof pipelineTrace;
   platform: typeof platform;
+  producers: typeof producers;
   productPages: typeof productPages;
+  readOnly: typeof readOnly;
   recommendationAgent: typeof recommendationAgent;
   recommendationCatalog: typeof recommendationCatalog;
   recommendationRules: typeof recommendationRules;
@@ -154,6 +162,6 @@ export declare const components: {
   recommendationPool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"recommendationPool">;
   agent: import("@convex-dev/agent/_generated/component.js").ComponentApi<"agent">;
   firecrawl: import("@firecrawl/firecrawl-convex/_generated/component.js").ComponentApi<"firecrawl">;
-  auth: import("@convex-dev/auth/core/_generated/component.js").ComponentApi<"auth">;
-  oauthGoogle: import("@convex-dev/auth/providers/oauth/_generated/component.js").ComponentApi<"oauthGoogle">;
+  auth: import("@convex-dev/auth/_generated/component.js").ComponentApi<"auth">;
+  authGoogle: import("@convex-dev/auth/components/google/_generated/component.js").ComponentApi<"authGoogle">;
 };

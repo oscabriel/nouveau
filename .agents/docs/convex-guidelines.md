@@ -10,6 +10,7 @@ These guidelines target Convex `^1.44.0`.
 
 ```typescript
 import { httpRouter } from "convex/server";
+
 import { httpAction } from "./_generated/server";
 const http = httpRouter();
 http.route({
@@ -30,8 +31,9 @@ http.route({
 - Below is an example of an array validator:
 
 ```typescript
-import { mutation } from "./_generated/server";
 import { v } from "convex/values";
+
+import { mutation } from "./_generated/server";
 
 export default mutation({
 	args: {
@@ -144,9 +146,10 @@ export const g = query({
 - Define pagination using the following syntax:
 
 ```ts
-import { v } from "convex/values";
-import { query, mutation } from "./_generated/server";
 import { paginationOptsValidator } from "convex/server";
+import { v } from "convex/values";
+
+import { query, mutation } from "./_generated/server";
 export const listWithExtraArg = query({
 	args: { paginationOpts: paginationOptsValidator, author: v.string() },
 	handler: async (ctx, args) => {
@@ -238,8 +241,8 @@ The `useAuth` prop must return `{ isLoading, isAuthenticated, fetchAccessToken }
 - If you need to define a `Record` make sure that you correctly provide the type of the key and value in the type. For example a validator `v.record(v.id('users'), v.string())` would have the type `Record<Id<'users'>, string>`. Below is an example of using `Record` with an `Id` type in a query:
 
 ```ts
-import { query } from "./_generated/server";
 import { Doc, Id } from "./_generated/dataModel";
+import { query } from "./_generated/server";
 
 export const exampleQuery = query({
 	args: { userIds: v.array(v.id("users")) },
@@ -301,8 +304,8 @@ const results = await ctx.vectorSearch("documents", "by_embedding", {
 - Convex components are installable building blocks (e.g. `@convex-dev/aggregate`, `@convex-dev/rate-limiter`) with their own isolated tables and functions. Install the npm package, then mount the component in `convex/convex.config.ts`:
 
 ```ts
-import { defineApp } from "convex/server";
 import aggregate from "@convex-dev/aggregate/convex.config"; // no .js suffix
+import { defineApp } from "convex/server";
 
 const app = defineApp();
 app.use(aggregate);
@@ -373,6 +376,7 @@ export const exampleAction = action({
 
 ```ts
 import { cronJobs } from "convex/server";
+
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
 
@@ -404,6 +408,7 @@ Test files go inside the `convex/` directory. You must pass a module map from `i
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
 import { expect, test } from "vitest";
+
 import { api } from "./_generated/api";
 import schema from "./schema";
 

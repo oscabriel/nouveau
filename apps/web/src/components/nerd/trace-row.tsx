@@ -1,9 +1,11 @@
 import type { api } from "@nouveau/backend/convex/_generated/api";
 import { Link } from "@tanstack/react-router";
 import type { FunctionReturnType } from "convex/server";
-import { ArrowRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 
-import { formatMs } from "@/lib/format";
+import { formatMs, plural } from "@/lib/format";
+
+import { durations } from "./metrics";
 
 export type Trace = FunctionReturnType<
 	typeof api.nerdStuff.recentTraces
@@ -16,106 +18,107 @@ const OUTCOME_WORD: Record<Trace["outcome"], string> = {
 	read: "Read",
 };
 
-/** A field name as the page shows it: `roastLevel` reads "roast level". */
-export const fieldLabel = (field: string): string =>
-	field
-		.replaceAll(/(?<lower>[a-z])(?<upper>[A-Z])/gu, "$<lower> $<upper>")
-		.toLowerCase()
-		.replace("origin country", "origin");
+const timing = (ms: number | undefined) =>
+	ms === undefined ? "–" : formatMs(ms);
 
-/**
- * The facts a row leads with, as plain text: the vocabulary Choices Jev
- * settled (not_stated left out), then the kept line picks, then the kept
- * notes. Text, never chips.
- */
-export const headlineFacts = (trace: Trace): string[] => {
-	const canonical = trace.canonical
-		.filter((choice) => choice.choice !== "not_stated")
-		.map((choice) => choice.choice.replaceAll("_", " "));
-	const picks = trace.picks
-		.filter(
-			(pick): pick is Trace["picks"][number] & { cut: string } =>
-				pick.kept && pick.cut !== undefined
-		)
-		.map((pick) => pick.cut);
-	const notes = trace.notes
-		.filter((note) => note.kept)
-		.map((note) => note.note);
-	return [...new Set([...canonical, ...picks, ...notes])];
-};
-
-const Meta = ({ trace }: { trace: Trace }) => {
-	const parts: string[] = [];
-	if (trace.stages.page !== undefined) {
-		parts.push(`page ${formatMs(trace.stages.page)}`);
+export const Timing = ({ trace }: { trace: Trace }) => {
+	const time = durations(trace);
+	const { page, jev } = trace.stages;
+	if (!time) {
+		return (
+			<span className="tnum text-xs">
+				Page {timing(page)} · Jev {timing(jev)} · Total unavailable
+			</span>
+		);
 	}
-	if (trace.stages.jev !== undefined) {
-		parts.push(`jev ${formatMs(trace.stages.jev)}`);
-	}
-	if (trace.questionCount !== undefined) {
-		parts.push(`${trace.questionCount} q`);
-	}
-	if (trace.source !== undefined) {
-		parts.push(trace.source);
-	}
-	if (trace.deferrals !== undefined && trace.deferrals > 0) {
-		parts.push(`deferred ${trace.deferrals}×`);
-	}
+	const { elapsed, other } = time;
 	return (
-		<span className="text-muted-foreground text-xs">{parts.join(" · ")}</span>
+		<span className="tnum block text-xs">
+			<span className="mb-1.5 flex h-1.5 w-full overflow-hidden" aria-hidden>
+				{elapsed > 0 && (
+					<>
+						<span
+							className="bg-foreground/35"
+							style={{ width: `${(100 * (page ?? 0)) / elapsed}%` }}
+						/>
+						<span
+							className="bg-foreground"
+							style={{ width: `${(100 * (jev ?? 0)) / elapsed}%` }}
+						/>
+						<span
+							className="bg-foreground/10"
+							style={{ width: `${(100 * other) / elapsed}%` }}
+						/>
+					</>
+				)}
+			</span>
+			<span className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1">
+				<span>Page {timing(page)}</span>
+				<span className="text-foreground font-medium">Jev {timing(jev)}</span>
+				<span>Other {formatMs(other)}</span>
+				<span className="ml-auto">{formatMs(elapsed)} total</span>
+			</span>
+		</span>
 	);
 };
 
-/**
- * One read, one row, dense: the outcome word in caps at the left, the
- * lot's name in ink, the timings under it in grey, the headline facts
- * wrapping as one grey line. The row is one button that selects it for
- * the detail (every per-fact probability lives there); the arrow at the
- * right is the link into the lot's page.
- */
 export const TraceRow = ({
 	onSelect,
 	selected,
+	shopName,
 	trace,
 }: {
 	onSelect: () => void;
 	selected: boolean;
+	shopName?: string;
 	trace: Trace;
 }) => {
-	const facts = headlineFacts(trace);
+	const kept = trace.picks
+		.filter((p) => p.kept)
+		.flatMap((p) => [p.cut, p.origin].filter(Boolean));
+	const notes = trace.notes.filter((n) => n.kept).map((n) => n.note);
+	const producers =
+		trace.producerCandidates?.filter((p) => p.kept).map((p) => p.name) ?? [];
+	const summary = [...new Set([...producers, ...kept, ...notes])].join(" · ");
 	return (
 		<li
-			className={`hover:bg-muted focus-within:bg-muted border-b transition-colors ${
-				selected ? "bg-muted" : ""
-			}`}
+			className={`hover:bg-muted focus-within:bg-muted border-b ${selected ? "bg-muted border-l-foreground border-l-2" : ""}`}
 		>
-			<div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 py-3">
+			<div className="flex items-start">
 				<button
 					aria-pressed={selected}
-					className="grid min-w-0 grid-cols-[4rem_minmax(0,1fr)] gap-x-3 text-left"
+					className="min-w-0 flex-1 cursor-pointer px-3 py-3 text-left"
 					onClick={onSelect}
 					type="button"
 				>
-					<span className="label-caps text-muted-foreground min-h-5 pt-0.5 text-[10px]">
-						{OUTCOME_WORD[trace.outcome]}
-					</span>
-					<span className="min-w-0">
-						<span className="block text-[13px] leading-snug">{trace.name}</span>
-						<Meta trace={trace} />
-						<span className="text-muted-foreground mt-1 block text-xs leading-snug">
-							{trace.error ??
-								(facts.length > 0 ? facts.join(" · ") : "nothing kept")}
+					{shopName && (
+						<span className="text-muted-foreground block text-xs">
+							{shopName}
+						</span>
+					)}
+					<span className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2">
+						<span className="text-sm font-medium">
+							{trace.name || "Unknown lot"}
+						</span>
+						<span className="text-muted-foreground tnum text-xs">
+							{trace.outcome === "read"
+								? plural(trace.questionCount ?? 0, "question")
+								: OUTCOME_WORD[trace.outcome]}
 						</span>
 					</span>
+					<span className="text-muted-foreground mb-3 block truncate text-xs">
+						{trace.error ?? (summary || "No page fields or notes kept")}
+					</span>
+					<Timing trace={trace} />
 				</button>
 				{trace.handle !== null && trace.roasterSlug !== null && (
 					<Link
 						aria-label={`Open ${trace.name}`}
-						className="text-muted-foreground hover:text-foreground inline-flex size-5 items-center justify-center"
+						className="text-muted-foreground hover:text-foreground p-3 pl-0"
 						params={{ lot: trace.handle, roaster: trace.roasterSlug }}
 						to="/roaster/$roaster/$lot"
 					>
-						<ArrowRight aria-hidden className="size-3.5" strokeWidth={1.5} />
+						<ArrowUpRight aria-hidden className="size-4" />
 					</Link>
 				)}
 			</div>

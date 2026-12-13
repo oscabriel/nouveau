@@ -1,22 +1,36 @@
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { api } from "@nouveau/backend/convex/_generated/api";
 import { RouterProvider, createRouter } from "@tanstack/react-router";
-import { ConvexReactClient } from "convex/react";
+import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react";
 import ReactDOM from "react-dom/client";
 
 import { env } from "@/lib/env";
+import { READ_ONLY } from "@/lib/read-only";
 
 import { Loader } from "./components/loader";
 import { routeTree } from "./routeTree.gen";
 
 const convex = new ConvexReactClient(env.VITE_CONVEX_URL);
 
+const noAccessToken = (): Promise<null> => Promise.resolve(null);
+
+const useReadOnlyAuth = () => ({
+	fetchAccessToken: noAccessToken,
+	isAuthenticated: false,
+	isLoading: false,
+});
+
 const router = createRouter({
-	Wrap: ({ children }: { children: React.ReactNode }) => (
-		<ConvexAuthProvider client={convex} api={api.auth}>
-			{children}
-		</ConvexAuthProvider>
-	),
+	Wrap: ({ children }: { children: React.ReactNode }) =>
+		READ_ONLY ? (
+			<ConvexProviderWithAuth client={convex} useAuth={useReadOnlyAuth}>
+				{children}
+			</ConvexProviderWithAuth>
+		) : (
+			<ConvexAuthProvider client={convex} api={api.auth}>
+				{children}
+			</ConvexAuthProvider>
+		),
 	context: {},
 	defaultPendingComponent: () => <Loader />,
 	defaultPreload: "intent",

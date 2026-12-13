@@ -12,6 +12,7 @@ import {
 	notesList,
 	PAGE_FACTS_RETRY_MS,
 	splitNotes,
+	variantGrind,
 	verifyElevation,
 	verifyNote,
 	verifyNotes,
@@ -19,6 +20,23 @@ import {
 	verifyRegion,
 	verifyVariety,
 } from "./lotFacts";
+
+test("size-only labels are never grinds and sizes can precede or follow an option", () => {
+	for (const label of [
+		"4oz",
+		"12 oz.",
+		"1 lb.",
+		"2 lbs",
+		"10.5oz",
+		"Default Title",
+	]) {
+		expect(variantGrind(label)).toBeNull();
+	}
+	expect(variantGrind("1.5 lb (24 oz) / Whole Bean")).toBe("Whole Bean");
+	expect(variantGrind("Drip - Whole Bean / 1 KILO")).toBe("Drip - Whole Bean");
+	expect(variantGrind("2kg / Grind for Espresso")).toBe("Grind for Espresso");
+	expect(variantGrind("Whole Bean")).toBe("Whole Bean");
+});
 
 describe("notes", () => {
 	test("a descriptor clause becomes a list, whatever the roaster's separator", () => {
@@ -149,7 +167,7 @@ describe("merge", () => {
 		variety: "SL28",
 	};
 
-	test("feed facts win, page facts fill the gaps", () => {
+	test("conflicting process values keep the feed, missing values use the page", () => {
 		expect(
 			mergedFacts({ origin: "Kenya", pageFacts: page, process: "Washed" })
 		).toEqual({
@@ -162,10 +180,100 @@ describe("merge", () => {
 			roastLevel: null,
 			variety: "SL28",
 		});
+	});
+
+	test("Day Dream keeps the three page notes even when the feed found only citrus", () => {
+		const pageFacts = { tastingNotes: ["Floral", "Stone Fruit", "Citrus"] };
+		expect(mergedFacts({ pageFacts, roasterNotes: ["citrus"] }).notes).toEqual(
+			pageFacts.tastingNotes
+		);
 		expect(
-			mergedFacts({ pageFacts: page, roasterNotes: ["Peach"] }).notes
-		).toEqual(["Peach"]);
+			mergedFacts({
+				pageFacts,
+				roasterNotes: ["stone-fruit", "Peach", "peach"],
+			}).notes
+		).toEqual([...pageFacts.tastingNotes, "Peach"]);
+		expect(mergedFacts({ roasterNotes: ["Peach"] }).notes).toEqual(["Peach"]);
 		expect(mergedFacts({}).notes).toEqual([]);
+	});
+
+	test("the eight-note limit preserves feed-only notes and page capitalization", () => {
+		const pageFacts = {
+			tastingNotes: [
+				"Apple",
+				"Berry",
+				"Pear",
+				"Tea",
+				"Honey",
+				"Rose",
+				"Fig",
+				"Lime",
+			],
+		};
+		expect(
+			mergedFacts({ pageFacts, roasterNotes: ["lime", "Cocoa"] }).notes
+		).toEqual([
+			"Apple",
+			"Berry",
+			"Pear",
+			"Tea",
+			"Honey",
+			"Rose",
+			"Lime",
+			"Cocoa",
+		]);
+	});
+
+	test("a more specific process can expand the feed without losing a method", () => {
+		expect(
+			mergedFacts({
+				process: "Natural",
+				pageFacts: { process: "Anaerobic Natural" },
+			}).process
+		).toBe("Anaerobic Natural");
+		expect(
+			mergedFacts({
+				process: "Washed",
+				pageFacts: { process: "Washed, Sugarcane" },
+			}).process
+		).toBe("Washed, Sugarcane");
+		expect(
+			mergedFacts({
+				process: "Natural, Washed",
+				pageFacts: { process: "Washed, Natural" },
+			}).process
+		).toBe("Natural, Washed");
+		expect(
+			mergedFacts({
+				process: "Natural, Washed",
+				pageFacts: { process: "Anaerobic Natural" },
+			}).process
+		).toBe("Natural, Washed");
+	});
+
+	test("a roast label in the roaster's copy can confirm the page when feed tags disagree", () => {
+		const lot = { roastLevel: "Light", pageFacts: { roastLevel: "Medium" } };
+		expect(
+			mergedFacts({
+				...lot,
+				description: "Blend. Roast Level: Medium How We Like It",
+			}).roastLevel
+		).toBe("Medium");
+		expect(
+			mergedFacts({ ...lot, description: "Roast Level: Medium-Dark" })
+				.roastLevel
+		).toBe("Light");
+		expect(mergedFacts(lot).roastLevel).toBe("Light");
+	});
+
+	test("legacy combined feed names do not repeat the two page producers", () => {
+		const producers = ["Hazel Arias", "Nelsyn Yoseles"];
+		expect(
+			mergedFacts({
+				producer: producers.join(" and "),
+				pageFacts: { producers },
+			}).producers
+		).toEqual(producers);
 	});
 
 	test("the fact passage is one labelled line in a fixed order", () => {
@@ -277,4 +385,72 @@ describe("merge", () => {
 			)
 		).toBe(false);
 	});
+});
+
+describe("page evidence in the lot display", () => {
+	test("a location picked twice stays a region unless the feed names the producer", () => {
+		const pageFacts = { region: "El Cedral", producer: "El Cedral" };
+		expect(mergedFacts({ pageFacts })).toMatchObject({
+			region: "El Cedral",
+			producer: null,
+		});
+		expect(mergedFacts({ pageFacts, producer: "Benjamin Paz" }).producer).toBe(
+			"Benjamin Paz"
+		);
+	});
+	test("a list of countries is an origin and a repeated lot title is not a region", () => {
+		expect(
+			mergedFacts({ pageFacts: { region: "Colombia, Brazil, Ethiopia" } })
+		).toMatchObject({ origin: "Colombia, Brazil, Ethiopia", region: null });
+		expect(
+			mergedFacts({
+				name: "Rwanda Gakenke",
+				pageFacts: { region: "Rwanda Gakenke" },
+			}).region
+		).toBeNull();
+		expect(
+			mergedFacts({ pageFacts: { region: "Huila, Colombia" } })
+		).toMatchObject({ origin: "Colombia", region: "Huila" });
+	});
+});
+
+test("display removes sentence fragments before merging notes without editing the source", () => {
+	const pageFacts = {
+		tastingNotes: [
+			"This chocolatey",
+			"Black Cherry",
+			"ends with black cherry",
+			"elderflower in the cup",
+		],
+		producers: ["Alex Vargas'"],
+	};
+	expect(
+		mergedFacts({
+			pageFacts,
+			roasterNotes: ["in a syrupy body", "with an apple"],
+		})
+	).toMatchObject({
+		notes: ["Black Cherry", "elderflower", "apple"],
+		producer: "Alex Vargas",
+	});
+	expect(pageFacts.tastingNotes).toHaveLength(4);
+});
+test("a package option or weak title match is not a variety", () => {
+	expect(
+		mergedFacts({ pageFacts: { variety: "Blend / Whole Bean" } }).variety
+	).toBeNull();
+	const lot = {
+		name: "Spark",
+		pageFacts: { variety: "Spark" },
+		pageFactConfidence: { variety: 0.4 },
+	};
+	expect(mergedFacts(lot).variety).toBeNull();
+	expect(mergedFacts({ ...lot, variety: "Bourbon" }).variety).toBe("Bourbon");
+	expect(
+		mergedFacts({
+			name: "Gesha",
+			pageFacts: { variety: "Gesha" },
+			pageFactConfidence: { variety: 0.94 },
+		}).variety
+	).toBe("Gesha");
 });

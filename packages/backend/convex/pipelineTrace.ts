@@ -16,6 +16,8 @@ export const runnerUpValidator = v.object({
 
 /** One field's line pick: the line, its probability, the runner-up, the cut value, kept or not. */
 export const tracePickValidator = v.object({
+	// Country names separated from the region line, when present.
+	origin: v.optional(v.string()),
 	/** The verified value the cut produced, when the verifier kept it. */
 	cut: v.optional(v.string()),
 	field: v.string(),
@@ -101,6 +103,16 @@ export const traceDraftValidator = v.object({
 	optionCount: v.optional(v.number()),
 	pageChars: v.optional(v.number()),
 	picks: v.array(tracePickValidator),
+	producerCandidates: v.optional(
+		v.array(
+			v.object({
+				name: v.string(),
+				quote: v.string(),
+				probability: v.number(),
+				kept: v.boolean(),
+			})
+		)
+	),
 	questionCount: v.optional(v.number()),
 	sentences: v.array(traceSentenceValidator),
 	source: v.optional(traceSourceValidator),

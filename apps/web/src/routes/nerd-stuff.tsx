@@ -1,51 +1,30 @@
 import { api } from "@nouveau/backend/convex/_generated/api";
 import type { Id } from "@nouveau/backend/convex/_generated/dataModel";
-import { createFileRoute, getRouteApi } from "@tanstack/react-router";
+import {
+	createFileRoute,
+	getRouteApi,
+	lazyRouteComponent,
+	Link,
+} from "@tanstack/react-router";
 import { useQuery } from "convex/react";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 import { Loader } from "@/components/loader";
-import {
-	LiveRow,
-	STAGES,
-	StageTrack,
-	statusWord,
-} from "@/components/nerd/live-row";
+import { LiveRow, statusWord } from "@/components/nerd/live-row";
+import { showRecentReads } from "@/components/nerd/metrics";
 import { RoasterPicker } from "@/components/nerd/roaster-picker";
-import { StatStrip } from "@/components/nerd/stat-strip";
+import { FeedCheck, StatStrip } from "@/components/nerd/stat-strip";
 import type { Run } from "@/components/nerd/stat-strip";
 import { TraceDetail } from "@/components/nerd/trace-detail";
 import { TraceRow } from "@/components/nerd/trace-row";
 import type { Trace } from "@/components/nerd/trace-row";
+import { useDocumentTitle } from "@/lib/use-document-title";
 
+const Evaluation = lazyRouteComponent(
+	() => import("@/components/nerd/evaluation"),
+	"Evaluation"
+);
 const route = getRouteApi("/nerd-stuff");
-
-/*
- * Direction contract (ADR-0018, 2026-09-21):
- * THESIS: a viewer over the traces every production page read writes,
- *   plus one bounded run loop (at most ten lots of one roaster through
- *   the sweep's own Firecrawl budget). The page shows what Jev was asked
- *   and what it answered, and stores what the read found, as the sweep
- *   would.
- * OWN-WORLD: the index's tokens, at workbench density. This route alone
- *   departs from the table-scale spacing of the rest of the app (owner,
- *   2026-09-21): 13px rows, 12px padding, everything on screen at once.
- *   Still no accent hue and no chips: the totals are the one ink block,
- *   facts are text, probability bars are ink on a 2px hairline.
- * STORY: two columns from lg. Left, the rows: the lot in flight with its
- *   stage track, then every finished lot of the run, then the live tail
- *   of recent reads. Right, sticky: the controls, the totals, the track,
- *   and the selected row's answers (or, with nothing selected, what each
- *   stage does). Pressing a row swaps the right column to its answers.
- * UNLISTED: no nav link, no footer link, no sitemap entry. Reachable by URL
- *   on purpose; it is a workbench, not a feature.
- */
-
-/*
- * Below lg the right column comes first (controls and totals above the
- * rows) and a selected row's answers open inline under it; the column's
- * own detail slot is hidden there so the trace never renders twice.
- */
 
 /** Rows the live tail shows; the query caps it at 50 anyway. */
 const TAIL_LIMIT = 30;
@@ -53,16 +32,20 @@ const TAIL_LIMIT = 30;
 const TraceList = ({
 	children,
 	empty,
+	inline,
 	onSelect,
 	selectedId,
+	shopNames,
 	title,
 	traces,
 }: {
 	/** A row rendered ahead of the traces: the lot in flight. */
 	children?: React.ReactNode;
 	empty: string;
+	inline: boolean;
 	onSelect: (id: Trace["_id"]) => void;
 	selectedId: Trace["_id"] | null;
+	shopNames?: Map<string, string>;
 	title: string;
 	traces: Trace[] | undefined;
 }) => (
@@ -73,6 +56,7 @@ const TraceList = ({
 				<span className="tnum text-muted-foreground">{traces.length}</span>
 			)}
 		</h2>
+		{traces && traces.length > 0 && <FeedCheck traces={traces} />}
 		{traces === undefined ? (
 			<div className="py-8">
 				<Loader />
@@ -88,14 +72,19 @@ const TraceList = ({
 				{traces.map((trace) => (
 					<Fragment key={trace._id}>
 						<TraceRow
+							shopName={
+								trace.roasterSlug
+									? shopNames?.get(trace.roasterSlug)
+									: undefined
+							}
 							onSelect={() => {
 								onSelect(trace._id);
 							}}
 							selected={trace._id === selectedId}
 							trace={trace}
 						/>
-						{trace._id === selectedId && (
-							<li className="border-b py-4 lg:hidden">
+						{inline && trace._id === selectedId && (
+							<li className="border-b py-4">
 								<TraceDetail trace={trace} />
 							</li>
 						)}
@@ -105,58 +94,6 @@ const TraceList = ({
 		)}
 	</section>
 );
-
-/** What each stage does, for the right column while no row is selected. */
-const StageGuide = () => (
-	<section>
-		<h3 className="label-caps">Per lot</h3>
-		<dl className="mt-1">
-			{STAGES.map((stage) => (
-				<div
-					className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-2 border-b py-1.5 text-xs leading-snug"
-					key={stage.key}
-				>
-					<dt className="label-caps text-muted-foreground text-[10px]">
-						{stage.label}
-					</dt>
-					<dd>{stage.what}</dd>
-				</div>
-			))}
-		</dl>
-		<p className="text-muted-foreground mt-3 text-xs leading-snug">
-			Press a row to see every answer for it: the line Jev picked per field, the
-			vocabulary Choice, each note&apos;s Noul, what the cut kept.
-		</p>
-	</section>
-);
-
-const RunPanel = ({ run }: { run: Run | null | undefined }) => {
-	if (run === undefined) {
-		return (
-			<div className="py-8">
-				<Loader />
-			</div>
-		);
-	}
-	if (run === null) {
-		return (
-			<p className="text-muted-foreground text-xs leading-snug">
-				No run yet. The sweep&apos;s own reads still land below as traces.
-			</p>
-		);
-	}
-	return (
-		<div className="flex flex-col gap-3">
-			<StatStrip run={run} />
-			<div>
-				<div className="text-xs">{statusWord(run)}</div>
-				<div className="mt-1">
-					<StageTrack run={run} />
-				</div>
-			</div>
-		</div>
-	);
-};
 
 /** The run the URL names, else the newest; undefined while loading. */
 const useRun = (runParam: Id<"pipelineRuns"> | undefined) => {
@@ -176,13 +113,15 @@ const useRun = (runParam: Id<"pipelineRuns"> | undefined) => {
  * once. The tail waits for the run and its rows, so a run's rows never
  * show up in the tail and then jump out of it.
  */
-const useTraces = (run: Run | null | undefined) => {
+const useTraces = (
+	run: Run | null | undefined,
+	recent: Trace[] | undefined
+) => {
 	const hasRun = run !== undefined && run !== null;
 	const runTraces = useQuery(
 		api.nerdStuff.traces,
 		hasRun ? { runId: run._id } : "skip"
 	);
-	const recent = useQuery(api.nerdStuff.recentTraces, { limit: TAIL_LIMIT });
 	if (run === undefined || (hasRun && runTraces === undefined)) {
 		return { runTraces, tail: undefined };
 	}
@@ -191,93 +130,259 @@ const useTraces = (run: Run | null | undefined) => {
 	return { runTraces, tail };
 };
 
-const Title = ({ roasterName }: { roasterName: string | undefined }) => (
-	<div>
-		<h1 className="font-serif text-[2rem] leading-none font-normal md:text-[2.25rem]">
-			Nerd stuff
-			{roasterName !== undefined && (
-				<span className="text-muted-foreground ml-2 font-sans text-sm font-normal">
-					{roasterName}
+const useWide = () => {
+	const [wide, setWide] = useState(
+		() => window.matchMedia("(min-width: 64rem)").matches
+	);
+	useEffect(() => {
+		const mq = window.matchMedia("(min-width: 64rem)");
+		const update = () => setWide(mq.matches);
+		mq.addEventListener("change", update);
+		return () => mq.removeEventListener("change", update);
+	}, []);
+	return wide;
+};
+
+const selectTrace = ({
+	runTraces,
+	tail,
+	selectedId,
+	wide,
+	running,
+}: {
+	runTraces?: Trace[];
+	tail?: Trace[];
+	selectedId: Trace["_id"] | null;
+	wide: boolean;
+	running: boolean;
+}) => {
+	const fallback = running
+		? runTraces?.at(-1)
+		: (runTraces?.find((t) => t.picks.some((p) => p.kept)) ??
+			runTraces?.[0] ??
+			tail?.[0]);
+	return (
+		runTraces?.find((t) => t._id === selectedId) ??
+		tail?.find((t) => t._id === selectedId) ??
+		(wide ? fallback : null)
+	);
+};
+const RunSummary = ({
+	run,
+	requested,
+	rows,
+	name,
+	pinned,
+}: {
+	run: Run | null | undefined;
+	requested: Run | null | undefined;
+	rows: Trace[] | undefined;
+	name?: string;
+	pinned: boolean;
+}) => (
+	<>
+		<div className="mt-6 mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs">
+			<h2 className="label-caps">
+				{run
+					? [name, statusWord(run)].filter(Boolean).join(" · ")
+					: "Recent reads"}
+			</h2>
+			{!run && requested && (
+				<Link
+					className="underline underline-offset-4"
+					to="/nerd-stuff"
+					search={{ run: requested._id }}
+				>
+					View last manual run
+				</Link>
+			)}
+			{pinned && (
+				<Link
+					className="underline underline-offset-4"
+					to="/nerd-stuff"
+					search={{}}
+				>
+					Latest reads
+				</Link>
+			)}
+			{run && (
+				<span className="text-muted-foreground">
+					{new Date(run.createdAt).toLocaleString()} · {run.deferred} deferred ·{" "}
+					{run.failed} failed
 				</span>
 			)}
-		</h1>
-		<p className="text-muted-foreground mt-2 max-w-prose text-xs leading-snug">
-			Every page read leaves a trace: what Jev was asked, what it answered, what
-			the cut kept.
-		</p>
-	</div>
+		</div>
+		{rows && <StatStrip traces={rows} run={run ?? null} />}
+		{rows && rows.length > 0 && (
+			<p className="text-muted-foreground mt-2 text-xs leading-relaxed">
+				{run
+					? "Run time includes waits between lots."
+					: `Showing the latest ${rows.length} reads across all roasters.`}{" "}
+				Jev times include the network round trip. Each bar spans one read.
+			</p>
+		)}
+	</>
 );
 
-const NerdStuffComponent = () => {
+const Workbench = () => {
 	const { run: runParam } = route.useSearch();
 	const navigate = route.useNavigate();
-	const run = useRun(runParam);
-	const { runTraces, tail } = useTraces(run);
+	const requested = useRun(runParam);
+	const recent = useQuery(api.nerdStuff.recentTraces, { limit: TAIL_LIMIT });
+	const run =
+		requested &&
+		showRecentReads(requested, recent?.[0]?.startedAt, runParam !== undefined)
+			? null
+			: requested;
+	const { runTraces, tail } = useTraces(
+		recent === undefined && !runParam ? undefined : run,
+		recent
+	);
 	const roasters = useQuery(api.roasters.listActive);
 	const [selectedId, setSelectedId] = useState<Trace["_id"] | null>(null);
-	const selected =
-		runTraces?.find((trace) => trace._id === selectedId) ??
-		tail?.find((trace) => trace._id === selectedId) ??
-		null;
-	const roasterName = run
-		? roasters?.find((roaster) => roaster.id === run.roasterId)?.name
-		: undefined;
-	const toggle = (id: Trace["_id"]) => {
-		setSelectedId((current) => (current === id ? null : id));
+	const wide = useWide();
+	const rows = run ? runTraces : tail;
+	const running = run?.status === "running";
+	const selected = selectTrace({ runTraces, tail, selectedId, wide, running });
+	const toggle = (id: Trace["_id"]) =>
+		setSelectedId((prev) => (prev === id ? null : id));
+	const name = roasters?.find((r) => r.id === run?.roasterId)?.name;
+	const selection = {
+		onSelect: toggle,
+		selectedId: selected?._id ?? null,
+		inline: !wide,
 	};
 
 	return (
-		<main>
-			<div className="px-5 pt-6 md:px-10 md:pt-8">
-				<Title roasterName={roasterName} />
-				<div className="mt-6 grid gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-12">
-					<div className="flex flex-col gap-8 lg:order-none">
-						{run && (
-							<TraceList
-								empty="No lot has finished yet. A trace lands when a read ends."
-								onSelect={toggle}
-								selectedId={selectedId}
-								title="This run"
-								traces={runTraces}
-							>
-								{run.status === "running" ? <LiveRow run={run} /> : undefined}
-							</TraceList>
-						)}
-						<TraceList
-							empty="No other reads in the last three days."
-							onSelect={toggle}
-							selectedId={selectedId}
-							title="Recent reads"
-							traces={tail}
-						/>
-					</div>
-					<aside className="order-first flex flex-col gap-6 self-start lg:sticky lg:top-6 lg:order-none lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto lg:pr-3">
-						<RoasterPicker
-							onStarted={(runId) => {
-								setSelectedId(null);
-								void navigate({ search: { run: runId } });
-							}}
-							run={run ?? null}
-						/>
-						<RunPanel run={run} />
-						<div className="hidden lg:block">
-							{selected === null ? (
-								<StageGuide />
-							) : (
-								<TraceDetail trace={selected} />
-							)}
-						</div>
-					</aside>
+		<main className="px-5 pt-6 md:px-10 md:pt-8">
+			<div className="flex flex-wrap items-end justify-between gap-5">
+				<div>
+					<h1 className="font-serif text-4xl leading-none font-normal">
+						Jev extraction
+					</h1>
+					<p className="text-muted-foreground mt-2 max-w-xl text-sm leading-snug">
+						One request per coffee. Jev picks lines from the roaster&apos;s
+						page, classifies the coffee and checks tasting notes. Nouveau
+						validates the answers and combines them with the feed.{" "}
+						<Link
+							className="text-foreground underline underline-offset-4"
+							to="/nerd-stuff"
+							search={{ view: "evaluation" }}
+						>
+							View benchmark
+						</Link>
+					</p>
 				</div>
+				<div className="max-w-full min-w-0">
+					<RoasterPicker
+						onStarted={(id) => {
+							setSelectedId(null);
+							void navigate({ search: { run: id } });
+						}}
+						run={run ?? null}
+					/>
+				</div>
+			</div>
+			<RunSummary
+				run={run}
+				requested={requested}
+				rows={rows}
+				name={name}
+				pinned={Boolean(runParam)}
+			/>
+			<div className="mt-5 grid items-start gap-10 lg:grid-cols-[minmax(0,4fr)_minmax(0,5fr)]">
+				<div className="flex min-w-0 flex-col gap-7">
+					{run && (
+						<TraceList
+							{...selection}
+							title="This run"
+							traces={runTraces}
+							empty="No completed reads for this run."
+						>
+							{running ? <LiveRow run={run} /> : undefined}
+						</TraceList>
+					)}
+					<TraceList
+						{...selection}
+						shopNames={new Map(roasters?.map((shop) => [shop.slug, shop.name]))}
+						title={run ? "Other recent reads" : "Page reads"}
+						traces={tail}
+						empty="No other recorded reads."
+					/>
+				</div>
+				{wide && selected && (
+					<aside
+						className="sticky top-5 max-h-[calc(100vh-2.5rem)] overflow-y-auto pr-3"
+						key={selected._id}
+					>
+						<TraceDetail trace={selected} />
+					</aside>
+				)}
 			</div>
 		</main>
 	);
 };
 
+interface LotAddress {
+	roaster: string;
+	lot: string;
+}
+
+const LotTrace = ({ address }: { address: LotAddress }) => {
+	const trace = useQuery(api.nerdStuff.lotTrace, address);
+	return (
+		<main className="mx-auto max-w-3xl px-5 py-8 md:px-10">
+			<nav className="text-muted-foreground mb-8 flex justify-between text-sm underline underline-offset-4">
+				<Link params={address} to="/roaster/$roaster/$lot">
+					Back to lot
+				</Link>
+				<Link to="/nerd-stuff" search={{ view: "evaluation" }}>
+					View benchmark
+				</Link>
+				<Link to="/nerd-stuff" search={{}}>
+					Jev extraction
+				</Link>
+			</nav>
+			<h1 className="mb-6 font-serif text-3xl">Jev extraction trace</h1>
+			{trace === undefined && <Loader />}
+			{trace === null && <p>No extraction trace is available for this lot.</p>}
+			{trace && <TraceDetail trace={trace} />}
+		</main>
+	);
+};
+
+const Pipeline = () => {
+	const { roaster, lot, view } = route.useSearch();
+	useDocumentTitle(
+		view === "evaluation" ? "Extraction evaluation" : "Jev extraction"
+	);
+	if (view === "evaluation") {
+		return <Evaluation />;
+	}
+	return roaster && lot ? (
+		<LotTrace address={{ roaster, lot }} />
+	) : (
+		<Workbench />
+	);
+};
+
 export const Route = createFileRoute("/nerd-stuff")({
-	component: NerdStuffComponent,
-	validateSearch: (search: Record<string, unknown>) =>
-		typeof search.run === "string" && search.run !== ""
+	component: Pipeline,
+	head: () => ({ meta: [{ title: "Jev extraction | Nouveau" }] }),
+	validateSearch: (search: Record<string, unknown>) => {
+		if (search.view === "evaluation") {
+			return { view: "evaluation" as const };
+		}
+		if (
+			typeof search.roaster === "string" &&
+			typeof search.lot === "string" &&
+			search.roaster &&
+			search.lot
+		) {
+			return { roaster: search.roaster, lot: search.lot };
+		}
+		return typeof search.run === "string" && search.run !== ""
 			? { run: search.run as Id<"pipelineRuns"> }
-			: {},
+			: {};
+	},
 });

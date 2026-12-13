@@ -201,7 +201,7 @@ describe("roasters", () => {
 		expect(inStock.map((row) => row.name)).toEqual(["In-stock lot"]);
 	});
 
-	test("the notes column shows the page read's notes when the feed has none (ADR-0008)", async () => {
+	test("the notes column and tags include both page and feed descriptors", async () => {
 		const { active, t } = await setup();
 		await t.run(async (ctx) => {
 			await ctx.db.insert("products", {
@@ -220,7 +220,7 @@ describe("roasters", () => {
 				handle: "feed-notes-lot",
 				lastSeenAt: 1000,
 				name: "Feed-notes lot",
-				pageFacts: { tastingNotes: ["cardboard"] },
+				pageFacts: { tastingNotes: ["Peach", "Floral"] },
 				roasterId: active,
 				roasterNotes: ["peach", "melon"],
 				status: "current",
@@ -234,8 +234,7 @@ describe("roasters", () => {
 		expect(byName["Page-notes lot"]?.roasterNotes).toBe(
 			"Tart Apple, Pecan, Fig"
 		);
-		// The feed's own notes still win over the page's.
-		expect(byName["Feed-notes lot"]?.roasterNotes).toBe("peach, melon");
+		expect(byName["Feed-notes lot"]?.roasterNotes).toBe("Peach, Floral, melon");
 		// The tagged copy carries each word with its wheel family for the pills.
 		expect(byName["Page-notes lot"]?.roasterTags).toEqual([
 			// "Tart Apple" is not a wheel term (the wheel has "apple"): no family.
@@ -244,7 +243,8 @@ describe("roasters", () => {
 			{ family: "fruity", note: "Fig" },
 		]);
 		expect(byName["Feed-notes lot"]?.roasterTags).toEqual([
-			{ family: "fruity", note: "peach" },
+			{ family: "fruity", note: "Peach" },
+			{ family: "floral", note: "Floral" },
 			{ family: "fruity", note: "melon" },
 		]);
 	});

@@ -19,6 +19,7 @@ import {
 } from "./constants";
 import { optionalUserId, requireUserId } from "./identity";
 import { lotAvailability, lotAvailabilityValidator } from "./lotStock";
+import { assertWritable } from "./readOnly";
 
 /** One saved lot as the home section and the full list render it. */
 export const savedCoffeeValidator = v.object({
@@ -96,6 +97,7 @@ export const save = mutation({
 		productId: v.id("products"),
 	},
 	handler: async (ctx, args) => {
+		assertWritable();
 		const userId = await requireUserId(ctx);
 		const product = await ctx.db.get(args.productId);
 		if (product === null) {
@@ -128,6 +130,7 @@ export const save = mutation({
 export const unsave = mutation({
 	args: { productId: v.id("products") },
 	handler: async (ctx, args) => {
+		assertWritable();
 		const userId = await requireUserId(ctx);
 		const existing = await findSave(ctx, userId, args.productId);
 		if (existing === null) {

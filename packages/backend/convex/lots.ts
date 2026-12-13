@@ -20,6 +20,7 @@ const factsValidator = v.object({
 	origin: v.union(v.string(), v.null()),
 	process: v.union(v.string(), v.null()),
 	producer: v.union(v.string(), v.null()),
+	producers: v.optional(v.array(v.string())),
 	region: v.union(v.string(), v.null()),
 	roastLevel: v.union(v.string(), v.null()),
 	variety: v.union(v.string(), v.null()),
@@ -48,7 +49,7 @@ const lotValidator = v.object({
 	// is not written yet (unknown, never sold out).
 	available: lotAvailabilityValidator,
 	description: v.union(v.string(), v.null()),
-	// The roaster's facts, feed first with page facts filling gaps
+	// The roaster's facts from the feed and the page
 	// (ADR-0005, lotFacts.mergedFacts).
 	facts: factsValidator,
 	// url is the roaster's own product page — the lot page links out to the

@@ -12,8 +12,9 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { query } from "./_generated/server";
 import { MAX_TILE_POOL, TILE_COUNT, TILE_SCAN_LIMIT } from "./constants";
-import { dropCards, FEED_LIMIT } from "./feed";
+import { dropCards, FEED_LIMIT, sampleAvailableLots } from "./feed";
 import type { FeedCard } from "./feed";
+import { isDemo } from "./readOnly";
 
 /** One tile: a rated log or, when padding, a recent drop. */
 export const tileValidator = v.object({
@@ -21,7 +22,7 @@ export const tileValidator = v.object({
 	handle: v.string(),
 	id: v.id("products"),
 	imageUrl: v.string(),
-	kind: v.union(v.literal("log"), v.literal("drop")),
+	kind: v.union(v.literal("log"), v.literal("drop"), v.literal("catalog")),
 	name: v.string(),
 	// Null on a drop tile: only rated-log tiles carry stars.
 	rating: v.union(v.number(), v.null()),
@@ -137,6 +138,35 @@ const draw = <T>(items: T[], count: number, seed: number): T[] => {
 	return picked;
 };
 
+// Baseline crawls produce no drops. Show real catalog photos without inventing events.
+const demoTiles = async (ctx: QueryCtx, seed?: number): Promise<Tile[]> => {
+	const roasters = await ctx.db
+		.query("roasters")
+		.withIndex("by_status_and_state", (q) => q.eq("status", "active"))
+		.take(TILE_COUNT);
+	const tiles = await Promise.all(
+		roasters.map(async (roaster) => {
+			const lots = await sampleAvailableLots(ctx, roaster._id);
+			const options = lots.filter((lot) => lot.imageUrl);
+			const [lot] = seed === undefined ? options : draw(options, 1, seed);
+			if (!lot?.imageUrl) {
+				return null;
+			}
+			return {
+				handle: lot.handle,
+				id: lot._id,
+				imageUrl: lot.imageUrl,
+				kind: "catalog" as const,
+				name: lot.name,
+				rating: null,
+				roaster: { name: roaster.name, slug: roaster.slug },
+				taster: null,
+			};
+		})
+	);
+	return tiles.filter((tile) => tile !== null);
+};
+
 /**
  * The landing's tiles, public. Without a seed: the newest ratings, one per
  * taster, padded with recent drops. With a seed (the client's Date.now()
@@ -199,6 +229,14 @@ export const ratedTiles = query({
 				shownLots.add(card.productId);
 				tiles.push(dropTile(card));
 			}
+		}
+		if (isDemo() && tiles.length < TILE_COUNT) {
+			const catalog = await demoTiles(ctx, args.shuffleSeed);
+			const shown = new Set(tiles.map((tile) => tile.id));
+			return [...tiles, ...catalog.filter((tile) => !shown.has(tile.id))].slice(
+				0,
+				TILE_COUNT
+			);
 		}
 		return tiles;
 	},

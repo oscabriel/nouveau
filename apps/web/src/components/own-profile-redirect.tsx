@@ -4,6 +4,7 @@ import { useQuery } from "convex/react";
 import { useEffect } from "react";
 
 import { PageLoader } from "@/components/page";
+import { READ_ONLY } from "@/lib/env";
 
 /**
  * The retired private routes (/watches, /saved) land on the owner's /$user
@@ -11,9 +12,13 @@ import { PageLoader } from "@/components/page";
  * home; there is nothing private to show.
  */
 export const OwnProfileRedirect = () => {
-	const me = useQuery(api.users.getCurrentUser);
+	const me = useQuery(api.users.getCurrentUser, READ_ONLY ? "skip" : {});
 	const navigate = useNavigate();
 	useEffect(() => {
+		if (READ_ONLY) {
+			void navigate({ replace: true, to: "/" });
+			return;
+		}
 		if (me === undefined) {
 			return;
 		}

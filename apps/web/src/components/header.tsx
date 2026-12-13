@@ -1,4 +1,4 @@
-import { useAuthActions, useConvexAuth } from "@convex-dev/auth/react";
+import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "@nouveau/backend/convex/_generated/api";
 import {
 	DropdownMenu,
@@ -8,11 +8,12 @@ import {
 	DropdownMenuTrigger,
 } from "@nouveau/ui/components/dropdown-menu";
 import { Link, useLocation } from "@tanstack/react-router";
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useEffect } from "react";
 
 import { useGoogleSignIn } from "@/components/sign-in-cta";
 import { THEME_SIDES, useThemeControls } from "@/components/theme-switch";
+import { DEMO, READ_ONLY } from "@/lib/env";
 import { navLinkClass } from "@/lib/ui";
 
 /** The current route stays underlined so the nav doubles as a "you are here". */
@@ -43,7 +44,7 @@ const SignInButton = () => {
 				</span>
 			)}
 			<button className={navLinkClass} onClick={start} type="button">
-				Log in
+				{DEMO ? "Admin login" : "Log in"}
 			</button>
 		</>
 	);
@@ -125,6 +126,22 @@ const HandleMenu = ({ label, path }: { label: string; path: string }) => {
 	);
 };
 
+const ArchiveThemeToggle = () => {
+	const { choose, resolved } = useThemeControls();
+	const next = resolved === "dark" ? "light" : "dark";
+	return (
+		<button
+			className={navLinkClass}
+			onClick={() => {
+				choose(next);
+			}}
+			type="button"
+		>
+			{next === "dark" ? "Dark" : "Light"}
+		</button>
+	);
+};
+
 /**
  * Site header: one row of caps labels, one nav, no bar and no rule. The left
  * side names what the site is about (Nouveau, Roasters, Drops), the right
@@ -137,31 +154,36 @@ const HandleMenu = ({ label, path }: { label: string; path: string }) => {
  */
 export const Header = () => {
 	const { isAuthenticated, isLoading } = useConvexAuth();
-	const me = useQuery(api.users.getCurrentUser, isAuthenticated ? {} : "skip");
+	const signedIn = !READ_ONLY && isAuthenticated;
+	const me = useQuery(api.users.getCurrentUser, signedIn ? {} : "skip");
 	// Lazily provisions the shared alert inbox on sign-in; the mutation is a
 	// no-op when the inbox already exists. Lives here because the nav renders
 	// exactly once.
 	const ensureAlertInbox = useMutation(api.notifications.ensureAlertInbox);
 	const ensureHandle = useMutation(api.users.ensureMyHandle);
 	useEffect(() => {
-		if (isAuthenticated) {
-			void ensureAlertInbox();
+		if (signedIn) {
+			if (!DEMO) {
+				void ensureAlertInbox();
+			}
 			// The handle backfill for rows that predate ADR-0011 (the id never
 			// renders; the first name does), a no-op once a handle exists.
 			void ensureHandle();
 		}
-	}, [ensureAlertInbox, ensureHandle, isAuthenticated]);
+	}, [ensureAlertInbox, ensureHandle, signedIn]);
 
 	// The link resolves by handle-or-id path, so a row whose handle has not
 	// landed yet still reaches its profile through the legacy id (ADR-0011).
 	const path = me?.handle ?? me?.id ?? undefined;
 	const label = firstName(me?.name) ?? me?.handle ?? "Account";
 	let authControl: React.ReactNode;
-	if (isLoading) {
+	if (READ_ONLY) {
+		authControl = <ArchiveThemeToggle />;
+	} else if (isLoading) {
 		authControl = null;
-	} else if (isAuthenticated && path !== undefined) {
+	} else if (signedIn && path !== undefined) {
 		authControl = <HandleMenu label={label} path={path} />;
-	} else if (isAuthenticated) {
+	} else if (signedIn) {
 		// Signed in but the user record has not arrived; render nothing yet.
 		authControl = null;
 	} else {

@@ -429,6 +429,21 @@ describe("nerdStuff.runLot", () => {
 		const recent = await fx.t.query(api.nerdStuff.recentTraces, {});
 		expect(recent).toHaveLength(2);
 		expect(recent[0]).toMatchObject({ handle: "lot-0", roasterSlug: "sey" });
+		expect(
+			await fx.t.query(api.nerdStuff.lotTrace, { roaster: "sey", lot: "lot-1" })
+		).toEqual(recent[1]);
+		expect(
+			await fx.t.query(api.nerdStuff.lotTrace, {
+				roaster: "unknown",
+				lot: "lot-1",
+			})
+		).toBeNull();
+		expect(
+			await fx.t.query(api.nerdStuff.lotTrace, {
+				roaster: "sey",
+				lot: "missing",
+			})
+		).toBeNull();
 	});
 
 	test("a run stores the read's facts and canonical Choices on the product", async () => {
@@ -548,6 +563,20 @@ describe("nerdStuff.runLot", () => {
 });
 
 describe("nerdStuff.feedTrace", () => {
+	test("retains the feed evidence after the table has been removed from the narrative", () => {
+		const trace = feedTrace({
+			name: "Decaf",
+			description: "Grown in Popayan.",
+			region: "Popayan",
+			roasterNotes: ["Graham", "Cranberry"],
+		});
+		expect(trace.attributes).toContainEqual({
+			field: "region",
+			value: "Popayan",
+		});
+		expect(trace.notes).toBe("Graham, Cranberry");
+	});
+
 	test("replays the regex pass on the stored product", () => {
 		expect(
 			feedTrace({

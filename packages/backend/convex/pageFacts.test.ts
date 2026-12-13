@@ -8,6 +8,7 @@ import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { MAX_PAGE_READS, PAGE_FACTS_RETRY_MS } from "./lotFacts";
 import {
+	extractPageFacts,
 	FIRECRAWL_PLAN_SCRAPES_PER_MINUTE,
 	FIRECRAWL_READS_PER_MINUTE,
 	MAX_READ_DEFERRALS,
@@ -661,6 +662,14 @@ describe("pageFacts.store and the lot page", () => {
 	});
 });
 
+/** A read that could not reach the page: no facts, no count, one retry scheduled. */
+const expectDeferred = async (fx: Fixture) => {
+	const read = await product(fx);
+	expect(read?.pageFacts).toBeUndefined();
+	expect(read?.pageReads).toBeUndefined();
+	expect(await scheduledReads(fx)).toHaveLength(1);
+};
+
 describe("pageFacts.scrape", () => {
 	// Sweet Bloom's featured-products block once passed Jev's "the one
 	// coffee sold on this page" question with another blend's notes. The
@@ -944,21 +953,24 @@ describe("pageFacts.scrape", () => {
 		const fetchMock = stubProviders({ html: null });
 		const stamp = Date.now();
 		await fx.t.run((ctx) => ctx.db.patch(fx.lotId, { copyFetchedAt: stamp }));
-		// Two reads in the same instant: the budget admits one and holds the
-		// next slot for the other, one interval later.
-		for (let index = 0; index < 2; index += 1) {
-			// oxlint-disable-next-line no-await-in-loop -- reads in sequence, the second over budget
-			await fx.t.action(internal.pageFacts.scrape, {
+		// The first read stamps the lot. The second must keep that exact stamp
+		// while it waits for its reserved slot.
+		const scrape = () =>
+			fx.t.action(internal.pageFacts.scrape, {
 				productId: fx.lotId,
 				url: PAGE_URL,
 			});
-		}
+		await scrape();
+		const first = await product(fx);
+		const firstStamp = first?.copyFetchedAt;
+		expect(firstStamp).toBeDefined();
+		await scrape();
 		const scrapes = () =>
 			fetchMock.mock.calls.filter(([url]) => String(url).includes("firecrawl"));
 		expect(scrapes()).toHaveLength(1);
 		const deferred = await product(fx);
 		expect(deferred?.pageReads).toBe(1);
-		expect(deferred?.copyFetchedAt).toBe(stamp);
+		expect(deferred?.copyFetchedAt).toBe(firstStamp);
 		// The shop was asked once for the deferred read, at no credit.
 		expect(
 			fetchMock.mock.calls.filter(([url]) => String(url).startsWith(PAGE_URL))
@@ -1016,14 +1028,6 @@ describe("pageFacts.scrape", () => {
 			expect.objectContaining({ deferrals: 2, reserved: true })
 		);
 	});
-
-	/** A read that could not reach the page: no facts, no count, one retry scheduled. */
-	const expectDeferred = async (fx: Fixture) => {
-		const read = await product(fx);
-		expect(read?.pageFacts).toBeUndefined();
-		expect(read?.pageReads).toBeUndefined();
-		expect(await scheduledReads(fx)).toHaveLength(1);
-	};
 
 	test("with Firecrawl rate-limited, a shop page that is only a script shell defers the read", async () => {
 		const fx = await setup();
@@ -1130,4 +1134,85 @@ describe("pageFacts.scrape", () => {
 		expect(untouched?.copyFetchedAt).toEqual(expect.any(Number));
 		expect(untouched?.pageReads).toBe(2);
 	});
+});
+
+test("multi-producer reads replace the legacy field and preserve feed priority on the lot", async () => {
+	const fx = await setup({
+		producer: "Ana Díaz",
+		pageFacts: { producer: "Former producer", region: "Huila" },
+		pageFactConfidence: { producer: 0.7 },
+	});
+	await fx.t.mutation(internal.pageFacts.store, {
+		productId: fx.lotId,
+		facts: { producers: ["Ana Díaz", "Finca Lucero"] },
+		confidence: { producers: [0.9, 0.8] },
+	});
+	const stored = await product(fx);
+	expect(stored?.pageFacts).toEqual({
+		region: "Huila",
+		producers: ["Ana Díaz", "Finca Lucero"],
+	});
+	expect(stored?.pageFactConfidence).toEqual({ producers: [0.9, 0.8] });
+	const live = await fx.t.query(api.lots.get, {
+		roaster: "sey",
+		lot: "mullugeta",
+	});
+	expect(live?.lot.facts.producers).toEqual(["Ana Díaz", "Finca Lucero"]);
+	await fx.t.mutation(internal.pageFacts.store, {
+		productId: fx.lotId,
+		facts: { producer: "New single producer" },
+	});
+	const next = await product(fx);
+	expect(next?.pageFacts).toEqual({
+		region: "Huila",
+		producer: "New single producer",
+	});
+	expect(next?.pageFactConfidence?.producers).toBeUndefined();
+});
+
+test("the trace preserves rejected notes and both parts of a location with aligned confidence", async () => {
+	const mock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+		Response.json({
+			model: "jev-1.13.0",
+			answers: {
+				note_0: { noul: 0.64 },
+				note_1: { noul: 0.65 },
+				note_2: { noul: 0.91 },
+				region: {
+					choice: "Huila, Colombia",
+					probabilities: { "Huila, Colombia": 0.89, none: 0.11 },
+				},
+			},
+		})
+	);
+	try {
+		const read = await extractPageFacts({
+			apiKey: "test",
+			name: "Coffee",
+			pageText: "Tasting notes: cherry, melon, red tea\nHuila, Colombia",
+			url: "snapshot",
+		});
+		expect(read.facts).toMatchObject({
+			origin: "Colombia",
+			region: "Huila",
+			tastingNotes: ["red tea", "melon"],
+		});
+		expect(read.confidence).toMatchObject({
+			origin: 0.89,
+			region: 0.89,
+			tastingNotes: [0.91, 0.65],
+		});
+		expect(read.trace.picks.find((p) => p.field === "region")).toMatchObject({
+			kept: true,
+			origin: "Colombia",
+			cut: "Huila",
+		});
+		expect(read.trace.notes[0]).toEqual({
+			note: "cherry",
+			probability: 0.64,
+			kept: false,
+		});
+	} finally {
+		mock.mockRestore();
+	}
 });

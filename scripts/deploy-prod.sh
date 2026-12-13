@@ -193,14 +193,14 @@ finish() {
 # .env.prod.local so a re-run can skip ahead; secrets are never written to
 # disk by this script.
 
-TOTAL_STAGES=8
+TOTAL_STAGES=7
 
 REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 BACKEND_DIR="$REPO_ROOT/packages/backend"
 ENV_FILE="$BACKEND_DIR/.env.prod.local"
 
 PROD_DEPLOYMENT="prod:artful-chameleon-402"
-PROD_SITE_URL="https://nouveau.coffee"
+PROD_SITE_URL="https://artful-chameleon-402.convex.site"
 PROD_REDIRECT_URI="$PROD_SITE_URL/oauth/google/callback"
 PROD_AGENTMAIL_WEBHOOK="$PROD_SITE_URL/api/agentmail/webhook"
 
@@ -268,36 +268,7 @@ else
   SKIPPED+=("prod env FIRECRAWL_API_KEY FIRECRAWL_WEBHOOK_SECRET OPENAI_API_KEY AGENTMAIL_API_KEY")
 fi
 
-# ── Stage 3: prod auth signing keys ───────────────────────────────────────
-stage "Generate prod auth signing keys"
-say "Convex Auth signs sessions with an RS256 key pair (AUTH_PRIVATE_KEY +"
-say "AUTH_JWKS). Prod gets its own pair; dev's is never reused. Generated"
-say "the same way the @convex-dev/auth CLI does it, in memory only."
-announce "will set AUTH_PRIVATE_KEY and AUTH_JWKS"
-existing_jwks=$(prod_env get AUTH_JWKS 2>/dev/null | tail -n1 || true)
-if [[ -n "$existing_jwks" ]]; then
-  warn "AUTH_JWKS is already set on prod; leaving both keys unchanged."
-elif confirm "Generate a fresh key pair and set it on prod now?"; then
-  keys_json=$(cd "$BACKEND_DIR" && node --input-type=module -e '
-    import { generateKeyPair, exportPKCS8, exportJWK } from "jose";
-    import { randomUUID } from "node:crypto";
-    const ALG = "RS256";
-    const { publicKey, privateKey } = await generateKeyPair(ALG, { extractable: true });
-    const privatePem = await exportPKCS8(privateKey);
-    const pubJwk = await exportJWK(publicKey);
-    const jwks = JSON.stringify({ keys: [{ ...pubJwk, kid: randomUUID(), alg: ALG, use: "sig" }] });
-    process.stdout.write(JSON.stringify({ privateKey: Buffer.from(privatePem).toString("base64"), jwks }));
-  ')
-  auth_private_key=$(printf '%s' "$keys_json" | node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0,"utf8")).privateKey)')
-  auth_jwks=$(printf '%s' "$keys_json" | node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0,"utf8")).jwks)')
-  prod_env set AUTH_PRIVATE_KEY "$auth_private_key"
-  prod_env set AUTH_JWKS "$auth_jwks"
-  printf '  %s✓ set%s AUTH_PRIVATE_KEY and AUTH_JWKS on prod\n' "$GREEN" "$RESET"
-else
-  SKIPPED+=("prod env AUTH_PRIVATE_KEY / AUTH_JWKS")
-fi
-
-# ── Stage 4: Google creds + SITE_URL on prod ──────────────────────────────
+# ── Stage 3: Google creds + SITE_URL on prod ──────────────────────────────
 stage "Set Google credentials and SITE_URL on prod"
 say "SITE_URL is the browsed origin the OAuth flow may redirect back to."
 say "On prod the app is served by static hosting on the custom domain, so:"
@@ -315,7 +286,7 @@ else
   SKIPPED+=("prod env AUTH_GOOGLE_CLIENT_ID / AUTH_GOOGLE_CLIENT_SECRET / SITE_URL")
 fi
 
-# ── Stage 5: deploy ───────────────────────────────────────────────────────
+# ── Stage 4: deploy ───────────────────────────────────────────────────────
 stage "Deploy backend + web to prod"
 say "bun run deploy builds apps/web (reading apps/web/.env.production for the"
 say "prod VITE_CONVEX_URL), pushes the Convex functions, and uploads the"
@@ -334,7 +305,7 @@ else
   fi
 fi
 
-# ── Stage 6: seed roasters ────────────────────────────────────────────────
+# ── Stage 5: seed roasters ────────────────────────────────────────────────
 stage "Seed the curated roasters on prod"
 say "seed:seedCuratedRoasters inserts the 20 curated roasters + crawlSources"
 say "rows as pending. Idempotent. The crawl cron then takes the baseline"
@@ -347,7 +318,7 @@ else
   SKIPPED+=("npx convex run seed:seedCuratedRoasters on prod")
 fi
 
-# ── Stage 7: AgentMail webhook ────────────────────────────────────────────
+# ── Stage 6: AgentMail webhook ────────────────────────────────────────────
 stage "AgentMail: prod delivery webhook"
 say "The alert ledger learns sent/delivered/failed from AgentMail's Svix"
 say "webhook. Webhook secrets are per endpoint, so prod needs its own."
@@ -371,7 +342,7 @@ else
   fi
 fi
 
-# ── Stage 8: verify ───────────────────────────────────────────────────────
+# ── Stage 7: verify ───────────────────────────────────────────────────────
 stage "Verify"
 say "Backend health from the CLI, then a real sign-in in the browser."
 (cd "$BACKEND_DIR" && CONVEX_DEPLOYMENT="$PROD_DEPLOYMENT" npx convex run healthCheck:get '{}') || warn "health check failed; see output above"

@@ -63,7 +63,7 @@ export const SiteFooter = () => (
 				</p>
 				<a
 					className="group md:order-first"
-					href="https://en.wikipedia.org/wiki/Coffea_arabica"
+					href="https://artvee.com/main/?s=coffea+arabica"
 				>
 					<img
 						alt="The flower of Coffea arabica, five white petals with the stamens showing, engraved and hand-colored for Robert Thornton in 1808"

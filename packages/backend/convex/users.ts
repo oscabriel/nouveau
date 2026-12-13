@@ -1,5 +1,5 @@
-import { vGoogleProfile } from "@convex-dev/auth/providers/oauth/google";
-import { v } from "convex/values";
+import { vGoogleProfile } from "@convex-dev/auth/methods/google/server";
+import { ConvexError, v } from "convex/values";
 
 import { internalMutation, mutation, query } from "./_generated/server";
 import {
@@ -10,25 +10,49 @@ import {
 	isValidHandle,
 } from "./handles";
 import { optionalUserId, requireUserId } from "./identity";
+import { assertWritable, canPresent } from "./readOnly";
 import { DEFAULT_WEIGHT_UNIT, weightUnitValidator } from "./weightUnit";
 import type { WeightUnit } from "./weightUnit";
 
+const googleAccount = {
+	method: v.object({ name: v.literal("google"), profile: vGoogleProfile }),
+};
+
+const assertSignIn = (profile: typeof vGoogleProfile.type) => {
+	assertWritable();
+	if (!canPresent(profile)) {
+		throw new ConvexError("Only the admin can sign in.");
+	}
+};
+
+// Convex Auth skips createUser once a Google account has been linked.
+export const onSignIn = internalMutation({
+	args: { ...googleAccount, userId: v.id("users") },
+	handler: async (ctx, args) => {
+		const { profile } = args.method;
+		assertSignIn(profile);
+		const user = await ctx.db.get("users", args.userId);
+		if (!user || user.providerAccountId !== profile.id || !canPresent(user)) {
+			throw new ConvexError("This account cannot sign in.");
+		}
+		return null;
+	},
+	returns: v.null(),
+});
+
 /**
  * Create the user row for a first-time Google sign-in and return its id. The
- * auth core owns its own account tables; this table is ours and holds only
- * what the product reads back.
+ * Google component stores the link between this ID and the Google account.
  */
 export const createUser = internalMutation({
-	args: {
-		profile: vGoogleProfile,
-		provider: v.literal("google"),
-		providerAccountId: v.string(),
-	},
+	args: googleAccount,
 	handler: async (ctx, args) => {
+		const { profile } = args.method;
+		assertSignIn(profile);
 		const existing = await ctx.db
 			.query("users")
 			.withIndex("by_provider_account_id", (q) =>
-				q.eq("providerAccountId", args.providerAccountId)
+				q.eq("providerAccountId", profile.id)
 			)
 			.unique();
 		if (existing !== null) {
@@ -42,12 +66,12 @@ export const createUser = internalMutation({
 			return existing._id;
 		}
 		const userId = await ctx.db.insert("users", {
-			email: args.profile.email,
-			emailVerified: args.profile.emailVerified,
-			handle: await claimHandle(ctx, deriveBaseHandle(args.profile.name)),
-			imageUrl: args.profile.picture,
-			name: args.profile.name,
-			providerAccountId: args.providerAccountId,
+			email: profile.email,
+			emailVerified: profile.emailVerified,
+			handle: await claimHandle(ctx, deriveBaseHandle(profile.name)),
+			imageUrl: profile.picture,
+			name: profile.name,
+			providerAccountId: profile.id,
 		});
 		return userId;
 	},
@@ -72,6 +96,7 @@ export const updateMe = mutation({
 		weightUnit: v.optional(weightUnitValidator),
 	},
 	handler: async (ctx, args) => {
+		assertWritable();
 		const userId = await requireUserId(ctx);
 		const user = await ctx.db.get(userId);
 		if (user === null) {
@@ -148,6 +173,7 @@ export const updateMe = mutation({
 export const ensureMyHandle = mutation({
 	args: {},
 	handler: async (ctx) => {
+		assertWritable();
 		const userId = await optionalUserId(ctx);
 		if (userId === null) {
 			return null;
@@ -166,11 +192,7 @@ export const ensureMyHandle = mutation({
 export const getCurrentUser = query({
 	args: {},
 	handler: async (ctx) => {
-		const identity = await ctx.auth.getUserIdentity();
-		if (identity === null) {
-			return null;
-		}
-		const userId = ctx.db.normalizeId("users", identity.subject);
+		const userId = await optionalUserId(ctx);
 		if (userId === null) {
 			return null;
 		}

@@ -1,8 +1,8 @@
-import { useAuthActions, useConvexAuth } from "@convex-dev/auth/react";
+import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "@nouveau/backend/convex/_generated/api";
 import type { WeightUnit } from "@nouveau/backend/convex/weightUnit";
 import { createFileRoute } from "@tanstack/react-router";
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { DotToggle } from "@/components/dot-toggle";
 import { Loader } from "@/components/loader";
 import { SignInPrompt } from "@/components/sign-in-cta";
+import { READ_ONLY } from "@/lib/env";
 import { describeMutationError } from "@/lib/errors";
 import {
 	hairlineInputClass,
@@ -158,19 +159,28 @@ const AccountForm = ({ me }: { me: Me }) => {
 
 /**
  * The account tab: name, handle, weight unit, sign out (ADR-0016). The
- * handle lives in `nouveau.coffee/$handle`; changing it keeps the old one
+ * handle lives in `<host>/$handle`; changing it keeps the old one
  * resolving (ADR-0011). The title and tabs come from the /settings layout.
  */
 const AccountComponent = () => {
 	const { isAuthenticated, isLoading } = useConvexAuth();
-	const me = useQuery(api.users.getCurrentUser, isAuthenticated ? {} : "skip");
+	const signedIn = !READ_ONLY && isAuthenticated;
+	const me = useQuery(api.users.getCurrentUser, signedIn ? {} : "skip");
 
+	if (READ_ONLY) {
+		return (
+			<p className="text-muted-foreground mt-10 max-w-prose text-sm md:text-[15px]">
+				Nouveau is running as a read-only archive. Sign-in and account settings
+				are paused.
+			</p>
+		);
+	}
 	if (isLoading) {
 		return <Loader />;
 	}
 	// Signed out the query is skipped and `me` stays undefined, so the auth
 	// check has to come before the loading check or the spinner never ends.
-	if (!isAuthenticated || me === null) {
+	if (!signedIn || me === null) {
 		return (
 			<SignInPrompt className="mt-10">
 				Sign in to edit your name, handle and units.

@@ -9,6 +9,7 @@ import { v } from "convex/values";
 
 import {
 	ALTITUDE_BAND_OPTIONS,
+	ORIGIN_COUNTRIES,
 	ORIGIN_COUNTRY_OPTIONS,
 	optionLabel,
 	PROCESS_FAMILY_OPTIONS,
@@ -21,9 +22,11 @@ import {
  * cannot clear what the page said (audit D13).
  */
 export const pageFactsValidator = v.object({
+	origin: v.optional(v.string()),
 	elevation: v.optional(v.string()),
 	process: v.optional(v.string()),
 	producer: v.optional(v.string()),
+	producers: v.optional(v.array(v.string())),
 	region: v.optional(v.string()),
 	roastLevel: v.optional(v.string()),
 	tastingNotes: v.optional(v.array(v.string())),
@@ -40,9 +43,11 @@ export type PageFacts = Infer<typeof pageFactsValidator>;
  * index-aligned array, one probability per stored note.
  */
 export const pageFactConfidenceValidator = v.object({
+	origin: v.optional(v.number()),
 	elevation: v.optional(v.number()),
 	process: v.optional(v.number()),
 	producer: v.optional(v.number()),
+	producers: v.optional(v.array(v.number())),
 	region: v.optional(v.number()),
 	roastLevel: v.optional(v.number()),
 	tastingNotes: v.optional(v.array(v.number())),
@@ -209,7 +214,7 @@ export const joinNotes = (value?: string[]): string | null => {
 };
 
 const ELEVATION =
-	/^\d[\d,.]*(?:\s*(?:-|–|—|to)\s*\d[\d,.]*)?\s*(?:m|masl|mamsl|meters|metres|ft|feet|fasl)\b\.?$/iu;
+	/^~?\s*\d[\d,.]*(?:\s*(?:-|–|—|to)\s*\d[\d,.]*)?\s*(?:masl|mamsl|fasl|(?:m|meters|metres|ft|feet)(?: above sea level)?)\b\.?$/iu;
 
 /** "1800 MASL", "1,600 - 1,800 masl", "1500-1730masl", "1600 - 1700 m". */
 export const verifyElevation = (raw: string): string | null => {
@@ -239,6 +244,7 @@ export const verifyRegion = (raw: string): string | null => {
 	const text = cleanFact(raw);
 	if (
 		text === null ||
+		/^(?:origins?|regions?|location|country|growing region)$/iu.test(text) ||
 		!PLACE_SHAPE.test(text) ||
 		wordCount(text) > MAX_REGION_WORDS
 	) {
@@ -248,7 +254,11 @@ export const verifyRegion = (raw: string): string | null => {
 };
 
 const PRODUCER_SHAPE = /^[\p{L}\p{N}][\p{L}\p{N}\s,&'’()-]*\.?$/u;
+const PRODUCER_HEADING =
+	/^(?:abstract|overview|description|producer[s]?|farm|origin|region|process|variety|details|washing station|tasting notes|coffee information)$/iu;
 const ARTICLE_START = /^(?:a|an|the)\s/iu;
+const PRODUCER_FRAGMENT =
+	/^(?:(?:producers?|farmers?|growers?) (?:in|of|from|at)\b|(?:multiple|several|various) (?:farms|producers|growers)|association$|(?:and|at|in|from)\s)/iu;
 
 /**
  * A name, up to eight words, no sentence punctuation, not opening with an
@@ -259,6 +269,8 @@ export const verifyProducer = (raw: string): string | null => {
 	if (
 		text === null ||
 		!PRODUCER_SHAPE.test(text) ||
+		PRODUCER_HEADING.test(text) ||
+		PRODUCER_FRAGMENT.test(text) ||
 		ARTICLE_START.test(text) ||
 		wordCount(text) > MAX_PRODUCER_WORDS
 	) {
@@ -269,8 +281,11 @@ export const verifyProducer = (raw: string): string | null => {
 
 /** The stored fields the merge reads; every one optional on `products`. */
 export interface FactSource {
+	pageFactConfidence?: PageFactConfidence;
 	canonicalFacts?: CanonicalFacts;
 	copyFetchedAt?: number;
+	description?: string;
+	name?: string;
 	elevation?: string;
 	origin?: string;
 	pageFacts?: PageFacts;
@@ -289,30 +304,194 @@ export interface LotFacts {
 	origin: string | null;
 	process: string | null;
 	producer: string | null;
+	producers?: string[];
 	region: string | null;
 	roastLevel: string | null;
 	variety: string | null;
 }
 
+const countryNames = new Set(
+	ORIGIN_COUNTRIES.map((key) => optionLabel(key).toLowerCase())
+);
+
+// A location line may include both a region and a country. Only split
+// whole comma-delimited country names, never a substring of a place.
+export const pageLocation = (
+	value?: string
+): Pick<PageFacts, "origin" | "region"> => {
+	if (!value) {
+		return {};
+	}
+	const countries: string[] = [];
+	const regions: string[] = [];
+	for (const part of value.split(",")) {
+		const name = part.trim();
+		if (name) {
+			const into = countryNames.has(name.toLowerCase()) ? countries : regions;
+			into.push(name);
+		}
+	}
+	return {
+		...(countries.length ? { origin: countries.join(", ") } : {}),
+		...(regions.length ? { region: regions.join(", ") } : {}),
+	};
+};
+
+// Keep a shared family name intact, e.g. "Pepe & Jose Jijón".
+export const splitProducerNames = (value: string) =>
+	value.split(/\s*[;|]\s*|\s+\/\s+/u).flatMap((chunk) => {
+		const parts = chunk.split(/,\s+|\s+(?:and|&)\s+/iu);
+		return parts.every((part) => part.trim().includes(" ")) ? parts : [chunk];
+	});
+
+// Keep the original phrases in the trace. A feed clause can end midway
+// through a sentence or include the lead-in to the next descriptor.
+const displayNotes = (values: string[]) =>
+	values.flatMap((value) => {
+		const note = value
+			.replace(/^(?:with (?:an? )?|ends? with |reminiscent of )/iu, "")
+			.replace(/ (?:in the cup|in an? (?:creamy|syrupy))$/iu, "")
+			.trim();
+		if (
+			!note ||
+			/^(?:this |in an? |perfect balance of |perfectly balanced$)|['’]s .+ flavo[u]?r$/iu.test(
+				note
+			)
+		) {
+			return [];
+		}
+		return [note];
+	});
+
+// Use the page's order and spelling. Reserve room for feed notes before
+// adding page-only descriptors so the display cap cannot erase a feed note.
+const mergedNotes = (feed: string[] = [], page: string[] = []): string[] => {
+	const remaining = new Map<string, string>();
+	for (const note of displayNotes(feed)) {
+		const key = normalizeText(note);
+		if (!remaining.has(key)) {
+			remaining.set(key, note);
+		}
+	}
+	const notes = new Map<string, string>();
+	for (const note of displayNotes(page)) {
+		const key = normalizeText(note);
+		if (remaining.has(key) || notes.size + remaining.size < MAX_NOTES) {
+			remaining.delete(key);
+			notes.set(key, notes.get(key) ?? note);
+		}
+	}
+	return [...notes.values(), ...remaining.values()].slice(0, MAX_NOTES);
+};
+
+// A page can add a method or qualify it, but must account for every feed method.
+const mergedProcess = (feed?: string, page?: string): string | null => {
+	if (!feed || !page) {
+		return feed ?? page ?? null;
+	}
+	const methods = page.split(",").map(normalizeText);
+	const original = feed.split(",").map(normalizeText);
+	const coversFeed = original.every((term) =>
+		methods.some((method) => method === term || method.endsWith(` ${term}`))
+	);
+	const addsDetail = methods.some((method) => !original.includes(method));
+	return coversFeed && addsDetail ? page : feed;
+};
+
+const ROAST_LABEL =
+	/\broast(?: level)?\s*:\s*(?<level>(?:light|medium|dark)(?:[ -](?:light|medium|dark))?)\b/iu;
+const roastKey = (value: string) =>
+	normalizeText(value).replace(/ roast$/u, "");
+
+// A stray Light tag can override a labelled Medium roast in Shopify.
+const mergedRoast = ({ roastLevel, pageFacts, description }: FactSource) => {
+	const page = pageFacts?.roastLevel;
+	if (
+		page &&
+		roastLevel &&
+		description &&
+		roastKey(page) !== roastKey(roastLevel)
+	) {
+		const labelled = ROAST_LABEL.exec(description)?.groups?.level;
+		if (labelled && roastKey(labelled) === roastKey(page)) {
+			return page;
+		}
+	}
+	return roastLevel ?? page ?? null;
+};
+
+// Older page reads stored a single name. New reads can add a farm or
+// station alongside a feed producer without displacing the feed spelling.
+const mergedProducers = (
+	product: FactSource,
+	origin: string | null,
+	region: string | null
+) => {
+	const page = product.pageFacts;
+	const names = product.producer ? splitProducerNames(product.producer) : [];
+	const fromPage =
+		page?.producers ?? (page?.producer && !names.length ? [page.producer] : []);
+	for (const raw of fromPage) {
+		const name = raw.replace(/[’']$/u, "");
+		if (
+			name !== origin &&
+			name !== region &&
+			verifyProducer(name) !== null &&
+			!names.some((existing) => normalizeText(existing) === normalizeText(name))
+		) {
+			names.push(name);
+		}
+	}
+	return names;
+};
+
+// Keep a confidently named cultivar even when it is also the lot title.
+const displayVariety = (product: FactSource) => {
+	if (product.variety) {
+		return product.variety;
+	}
+	const variety = product.pageFacts?.variety;
+	if (!variety || /\bwhole bean\b/iu.test(variety)) {
+		return null;
+	}
+	if (
+		variety === product.name &&
+		((product.pageFactConfidence?.variety ?? 0) < 0.65 ||
+			/\b(?:roast|blend)$/iu.test(variety))
+	) {
+		return null;
+	}
+	return variety;
+};
+
 /**
- * What a lot page or a candidate passage shows: feed facts win, page facts
- * fill the gaps. The feed is what the roaster publishes structurally; the
- * page is what their theme renders.
+ * Shared by lot pages, cards and recommendations. Keep conflicting feed
+ * values unless the roaster's copy confirms the page roast.
  */
 export const mergedFacts = (product: FactSource): LotFacts => {
 	const page: PageFacts = product.pageFacts ?? {};
-	const pick = (key: Exclude<keyof PageFacts, "tastingNotes">): string | null =>
-		product[key] ?? page[key] ?? null;
-	const feedNotes = notesList(product.roasterNotes);
+	// Independent page questions can pick the same line. Keep the evidence
+	// in the trace, but avoid assigning a place to the producer too.
+	// Older reads stored the whole location line in region.
+	const location = pageLocation(
+		page.region === product.name ? undefined : page.region
+	);
+	const origin = product.origin ?? page.origin ?? location.origin ?? null;
+	const region =
+		product.region ??
+		(location.region === origin ? null : location.region) ??
+		null;
+	const producers = mergedProducers(product, origin, region);
 	return {
-		elevation: pick("elevation"),
-		notes: feedNotes.length > 0 ? feedNotes : (page.tastingNotes ?? []),
-		origin: product.origin ?? null,
-		process: pick("process"),
-		producer: pick("producer"),
-		region: pick("region"),
-		roastLevel: pick("roastLevel"),
-		variety: pick("variety"),
+		elevation: product.elevation ?? page.elevation ?? null,
+		notes: mergedNotes(product.roasterNotes, page.tastingNotes),
+		origin,
+		process: mergedProcess(product.process, page.process),
+		producer: producers.join(" · ") || null,
+		...(producers.length > 1 ? { producers } : {}),
+		region,
+		roastLevel: mergedRoast(product),
+		variety: displayVariety(product),
 	};
 };
 
@@ -362,8 +541,16 @@ export const factPassage = (
  * on the stored variant (grams); this only splits the grind option off the
  * name, so the size table can show the two axes separately.
  */
-const VARIANT_SIZE_PREFIX =
-	/^\s*\d+(?:[.,]\d+)?\s*[x×-]?\s*\d*\.?\d*\s*(?:kilo|kilos|kg|pound|pounds|lbs|lb|ounce|ounces|oz|gram|grams|gms|gm|g)\b\s*(?:[/\-–:]|\s)+/iu;
+const BAG_WEIGHT = String.raw`\d+(?:[.,]\d+)?\s*(?:[x×-]\s*\d+(?:[.,]\d+)?\s*)?(?:kilos?|kg|pounds?|lbs?|ounces?|oz|grams?|gms?|g)\b\.?`;
+const BAG_SIZE = String.raw`${BAG_WEIGHT}(?:\s*\(${BAG_WEIGHT}\))?`;
+const VARIANT_SIZE_PREFIX = new RegExp(
+	String.raw`^${BAG_SIZE}(?:\s*[/–:-]\s*|\s+|$)`,
+	"iu"
+);
+const VARIANT_SIZE_SUFFIX = new RegExp(
+	String.raw`\s*[/–:-]\s*${BAG_SIZE}$`,
+	"iu"
+);
 
 /**
  * The grind axis of a variant name: what the name says beyond its size.
@@ -372,8 +559,11 @@ const VARIANT_SIZE_PREFIX =
  */
 export const variantGrind = (name: string): string | null => {
 	const text = name.trim();
-	const stripped = text.replace(VARIANT_SIZE_PREFIX, "").trim();
-	return stripped === "" || /^(?:default|regular)$/iu.test(stripped)
+	const stripped = text
+		.replace(VARIANT_SIZE_PREFIX, "")
+		.replace(VARIANT_SIZE_SUFFIX, "")
+		.trim();
+	return stripped === "" || /^(?:default(?: title)?|regular)$/iu.test(stripped)
 		? null
 		: stripped;
 };

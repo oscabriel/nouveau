@@ -1,7 +1,6 @@
-import { useConvexAuth } from "@convex-dev/auth/react";
 import { api } from "@nouveau/backend/convex/_generated/api";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -9,6 +8,7 @@ import { Loader } from "@/components/loader";
 import { Page, PageTitle, SectionHeading } from "@/components/page";
 import { SignInPrompt } from "@/components/sign-in-cta";
 import { StatusChip } from "@/components/status-chip";
+import { DEMO, READ_ONLY } from "@/lib/env";
 import { describeMutationError } from "@/lib/errors";
 import {
 	hairlineInputClass,
@@ -308,12 +308,23 @@ const SubmissionList = ({
  */
 const SubmitComponent = () => {
 	const { isAuthenticated, isLoading } = useConvexAuth();
-	const mine = useQuery(api.submissions.mine, isAuthenticated ? {} : "skip");
+	const signedIn = !READ_ONLY && isAuthenticated;
+	const mine = useQuery(api.submissions.mine, signedIn ? {} : "skip");
 
 	let body: React.ReactNode;
-	if (isLoading) {
+	if (READ_ONLY || DEMO) {
+		body = (
+			<p className="text-muted-foreground mt-10 max-w-prose text-sm md:text-[15px]">
+				Adding new roasters is paused.{" "}
+				<Link className="text-foreground underline" to="/roasters">
+					Browse the roasters
+				</Link>{" "}
+				already in the catalog.
+			</p>
+		);
+	} else if (isLoading) {
 		body = <Loader />;
-	} else if (isAuthenticated) {
+	} else if (signedIn) {
 		body = (
 			<>
 				<div className="mt-10 max-w-xl">

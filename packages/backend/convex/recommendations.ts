@@ -11,8 +11,14 @@ import {
 	query,
 } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { isCrawlRunning } from "./health";
 import { requireUserId } from "./identity";
-import { candidateStillAvailable, catalogText } from "./recommendationCatalog";
+import { assertWritable, canPresent, isDemo, isReadOnly } from "./readOnly";
+import {
+	candidateStillAvailable,
+	catalogText,
+	eligibleSource,
+} from "./recommendationCatalog";
 import {
 	candidateValidator,
 	EMPTY_EVIDENCE_TTL_MS,
@@ -25,11 +31,13 @@ import {
 	recommendationInput,
 	RUN_TIMEOUT_MS,
 	SHORTLIST_TTL_MS,
+	SOURCE_SCAN_LIMIT,
 	pickValidator,
 	validateInput,
 	WHY_MAX_CHARS,
 } from "./recommendationRules";
 import schema from "./schema";
+import { refreshDemoCatalog } from "./seed";
 
 const pool = new Workpool(components.recommendationPool, {
 	logLevel: "ERROR",
@@ -92,7 +100,7 @@ const cancelWatchdog = async (
 	}
 };
 
-const enqueue = async (
+const enqueueWorker = async (
 	ctx: MutationCtx,
 	runId: Id<"recommendationRuns">,
 	attempt: number
@@ -107,6 +115,87 @@ const enqueue = async (
 			retry: false,
 		}
 	);
+};
+
+// A demo can sit idle for days. Only a signed-in request (or its retry)
+// may spend a refresh, and only if there is no usable shop left.
+const inventory = async (ctx: QueryCtx) => {
+	const now = Date.now();
+	const sources = await ctx.db.query("crawlSources").take(SOURCE_SCAN_LIMIT);
+	return {
+		checking: sources.some((source) => isCrawlRunning(source, now)),
+		ready: sources.some((source) => eligibleSource(source, now)),
+	};
+};
+
+const CHECK_DELAYS_MS = [2000, 4000, 8000, 16_000, 30_000];
+const NO_CATALOG =
+	"No recent US prices could be confirmed. Refresh the catalog and try again.";
+
+export const waitForInventory = internalMutation({
+	args: { ...attemptArgs, step: v.number() },
+	handler: async (ctx, { runId, attempt, step }) => {
+		const run = await ctx.db.get(runId);
+		if (!run || run.status !== "queued" || run.attempt !== attempt) {
+			return null;
+		}
+		const owner = await ctx.db.get(run.userId);
+		const authorized = isDemo() && !isReadOnly() && owner && canPresent(owner);
+		const { checking, ready } = await inventory(ctx);
+		const delay = CHECK_DELAYS_MS[step];
+		if (authorized && checking && delay !== undefined) {
+			await ctx.scheduler.runAfter(
+				delay,
+				internal.recommendations.waitForInventory,
+				{
+					runId,
+					attempt,
+					step: step + 1,
+				}
+			);
+		} else if (authorized && ready) {
+			await enqueueWorker(ctx, runId, attempt);
+		} else {
+			await ctx.db.patch(runId, {
+				message: authorized
+					? NO_CATALOG
+					: "The presenter account is no longer active.",
+				status: "failed",
+				updatedAt: Date.now(),
+			});
+			await cancelWatchdog(ctx, run);
+		}
+		return null;
+	},
+	returns: v.null(),
+});
+
+const enqueue = async (
+	ctx: MutationCtx,
+	runId: Id<"recommendationRuns">,
+	attempt: number
+): Promise<void> => {
+	const stock = isDemo() ? await inventory(ctx) : null;
+	if (stock && !stock.ready) {
+		const started = await refreshDemoCatalog(ctx);
+		if (!started && !stock.checking) {
+			throw new ConvexError(NO_CATALOG);
+		}
+		await ctx.db.patch(runId, {
+			message: "Checking current prices and stock before searching.",
+		});
+		await ctx.scheduler.runAfter(
+			CHECK_DELAYS_MS[0],
+			internal.recommendations.waitForInventory,
+			{
+				runId,
+				attempt,
+				step: 1,
+			}
+		);
+	} else {
+		await enqueueWorker(ctx, runId, attempt);
+	}
 	const expireId = await ctx.scheduler.runAfter(
 		RUN_TIMEOUT_MS,
 		internal.recommendations.expire,
@@ -118,6 +207,7 @@ const enqueue = async (
 export const request = mutation({
 	args: { ...recommendationInput.fields, requestKey: v.string() },
 	handler: async (ctx, { requestKey, ...input }) => {
+		assertWritable();
 		const userId = await requireUserId(ctx);
 		validateInput(input);
 		if (requestKey.length < 8 || requestKey.length > 100) {
@@ -157,6 +247,7 @@ export const request = mutation({
 export const retry = mutation({
 	args: { runId: v.id("recommendationRuns") },
 	handler: async (ctx, { runId }) => {
+		assertWritable();
 		const userId = await requireUserId(ctx);
 		const run = await ctx.db.get(runId);
 		if (!run || run.userId !== userId) {
@@ -173,6 +264,7 @@ export const retry = mutation({
 			candidates: [],
 			enrichments: 0,
 			message: "Waiting to retry.",
+			threadId: undefined,
 			model: undefined,
 			selections: [],
 			status: "queued",
@@ -543,18 +635,30 @@ export const finish = internalMutation({
 });
 
 export const expire = internalMutation({
-	args: { ...attemptArgs, providerFailed: v.optional(v.boolean()) },
-	handler: async (ctx, { attempt, providerFailed, runId }) => {
+	args: {
+		...attemptArgs,
+		providerFailed: v.optional(v.boolean()),
+		providerAuthFailed: v.optional(v.boolean()),
+	},
+	handler: async (
+		ctx,
+		{ attempt, providerFailed, providerAuthFailed, runId }
+	) => {
 		const run = await ctx.db.get(runId);
 		if (
 			run &&
 			run.attempt === attempt &&
 			(run.status === "queued" || run.status === "running")
 		) {
+			let message = providerFailed
+				? "The shortlist could not be verified. Browsing and logging still work."
+				: "The request timed out. Browsing and logging still work.";
+			if (providerAuthFailed && isDemo()) {
+				message =
+					"OpenAI could not authenticate. Check the demo's OpenAI API key before retrying.";
+			}
 			await ctx.db.patch(runId, {
-				message: providerFailed
-					? "The shortlist could not be verified. Browsing and logging still work."
-					: "The request timed out. Browsing and logging still work.",
+				message,
 				status: "failed",
 				updatedAt: Date.now(),
 			});

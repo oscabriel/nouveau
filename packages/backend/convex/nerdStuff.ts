@@ -25,8 +25,9 @@ import {
 	extractRoasterNotes,
 	parseLotAttributes,
 } from "./extraction";
+import type { LotCopy } from "./extraction";
 import { requireUserId } from "./identity";
-import { hasMissingPageFacts } from "./lotFacts";
+import { hasMissingPageFacts, joinNotes } from "./lotFacts";
 import { lotShopUrl } from "./lotUrl";
 import {
 	errorText,
@@ -48,6 +49,7 @@ import type {
 	traceFeedValidator,
 	traceGateValidator,
 } from "./pipelineTrace";
+import { assertWritable, isDemo } from "./readOnly";
 import schema from "./schema";
 
 /**
@@ -194,6 +196,7 @@ const settle = async (
 export const start = mutation({
 	args: { roasterId: v.id("roasters") },
 	handler: async (ctx, args) => {
+		assertWritable();
 		const userId = await requireWorkbenchUser(ctx);
 		const roaster = await ctx.db.get("roasters", args.roasterId);
 		if (roaster === null) {
@@ -206,7 +209,10 @@ export const start = mutation({
 			)
 			.order("desc")
 			.take(PICK_SCAN_LIMIT);
-		const productIds = pickLots(roaster, lots);
+		const productIds = pickLots(roaster, lots).slice(
+			0,
+			isDemo() ? 3 : MAX_RUN_LOTS
+		);
 		if (productIds.length === 0) {
 			throw new ConvexError("This roaster has no current lot with a page.");
 		}
@@ -252,6 +258,7 @@ export const start = mutation({
 export const stop = mutation({
 	args: { runId: v.id("pipelineRuns") },
 	handler: async (ctx, args) => {
+		assertWritable();
 		const userId = await requireUserId(ctx);
 		const run = await ctx.db.get("pipelineRuns", args.runId);
 		if (run === null || run.userId !== userId) {
@@ -458,10 +465,7 @@ export const advance = internalMutation({
 
 /** The feed pass replayed on the stored product, for the trace's FEED cell. */
 export const feedTrace = (
-	product: Pick<
-		Doc<"products">,
-		"description" | "name" | "productType" | "tags"
-	>
+	product: Pick<Doc<"products">, "name"> & LotCopy
 ): Infer<typeof traceFeedValidator> => {
 	const tags = product.tags ?? [];
 	const verdict = classifyLot({
@@ -474,7 +478,22 @@ export const feedTrace = (
 		tags,
 		title: product.name,
 	});
-	const notes = extractRoasterNotes(product.description ?? "", tags);
+	for (const field of [
+		"elevation",
+		"origin",
+		"process",
+		"producer",
+		"region",
+		"roastLevel",
+		"variety",
+	] as const) {
+		if (product[field] !== undefined) {
+			attributes[field] = product[field];
+		}
+	}
+	const notes =
+		joinNotes(product.roasterNotes) ??
+		extractRoasterNotes(product.description ?? "", tags);
 	return {
 		attributes: Object.entries(attributes)
 			.filter((entry): entry is [string, string] => entry[1] !== undefined)
@@ -678,6 +697,40 @@ export const traces = query({
 				.take(MAX_RUN_LOTS)
 		),
 	returns: v.array(addressedTrace),
+});
+
+/** One lot's evidence remains reachable after it leaves the recent list. */
+export const lotTrace = query({
+	args: { roaster: v.string(), lot: v.string() },
+	handler: async (ctx, args) => {
+		const roaster = await ctx.db
+			.query("roasters")
+			.withIndex("by_slug", (q) => q.eq("slug", args.roaster))
+			.unique();
+		if (!roaster || roaster.status !== "active") {
+			return null;
+		}
+		const product = await ctx.db
+			.query("products")
+			.withIndex("by_roaster_and_handle", (q) =>
+				q.eq("roasterId", roaster._id).eq("handle", args.lot)
+			)
+			.unique();
+		if (!product) {
+			return null;
+		}
+		const trace = await ctx.db
+			.query("pipelineTraces")
+			.withIndex("by_product_id_and_started_at", (q) =>
+				q.eq("productId", product._id)
+			)
+			.order("desc")
+			.first();
+		return (
+			trace && { ...trace, handle: product.handle, roasterSlug: roaster.slug }
+		);
+	},
+	returns: v.union(addressedTrace, v.null()),
 });
 
 /** The live tail: the newest traces across every read, with the lot's address. */

@@ -1,11 +1,11 @@
-import { useConvexAuth } from "@convex-dev/auth/react";
 import { api } from "@nouveau/backend/convex/_generated/api";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 
 import { Loader } from "@/components/loader";
 import { MuteToggle } from "@/components/mute-toggle";
 import { SignInPrompt } from "@/components/sign-in-cta";
+import { DEMO, READ_ONLY } from "@/lib/env";
 
 /**
  * The alerts tab: where alerts go and which watches are muted. The title
@@ -15,16 +15,22 @@ import { SignInPrompt } from "@/components/sign-in-cta";
  */
 const AlertSettingsComponent = () => {
 	const { isAuthenticated, isLoading } = useConvexAuth();
-	const me = useQuery(api.users.getCurrentUser, isAuthenticated ? {} : "skip");
-	const watches = useQuery(
-		api.watches.listMyWatches,
-		isAuthenticated ? {} : "skip"
-	);
+	const signedIn = !READ_ONLY && isAuthenticated;
+	const me = useQuery(api.users.getCurrentUser, signedIn ? {} : "skip");
+	const watches = useQuery(api.watches.listMyWatches, signedIn ? {} : "skip");
 
+	if (READ_ONLY) {
+		return (
+			<p className="text-muted-foreground mt-10 max-w-prose text-sm md:text-[15px]">
+				Nouveau is running as a read-only archive. Email alerts and watches are
+				paused.
+			</p>
+		);
+	}
 	if (isLoading) {
 		return <Loader />;
 	}
-	if (!isAuthenticated) {
+	if (!signedIn) {
 		return (
 			<SignInPrompt className="mt-10">
 				Sign in to see where your alerts are delivered and which roasters are
@@ -42,8 +48,9 @@ const AlertSettingsComponent = () => {
 				<h2 className="label-caps text-foreground">Alert inbox</h2>
 				{me?.alertInboxAddress === undefined ? (
 					<p className="text-muted-foreground mt-3 max-w-prose text-sm md:text-[15px]">
-						Alerts are still being set up. They fire only once the alert inbox
-						exists; nothing is held in the meantime.
+						{DEMO
+							? "Email is off. You can still follow roasters in Drops."
+							: "Alerts start once the inbox is ready."}
 					</p>
 				) : (
 					<p className="text-muted-foreground mt-3 max-w-prose text-sm md:text-[15px]">

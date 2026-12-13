@@ -1,7 +1,6 @@
-import { useConvexAuth } from "@convex-dev/auth/react";
 import { api } from "@nouveau/backend/convex/_generated/api";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 
@@ -10,6 +9,7 @@ import { EmptyLine, Page, PageTitle } from "@/components/page";
 import { SearchField } from "@/components/search-field";
 import { ArrowCell } from "@/components/table";
 import { WatchButton } from "@/components/watch-button";
+import { DEMO, READ_ONLY } from "@/lib/env";
 import { matchesRoaster } from "@/lib/roaster-search";
 import { bodyCell, headCell, headCellRight, navLinkClass } from "@/lib/ui";
 
@@ -89,11 +89,16 @@ const Directory = ({
 	if (visible.length === 0) {
 		return (
 			<EmptyLine>
-				No roaster matches that.{" "}
-				<Link className="text-foreground underline" to="/roasters/submit">
-					Add one
-				</Link>
-				?
+				No roaster matches that.
+				{!READ_ONLY && !DEMO && (
+					<>
+						{" "}
+						<Link className="text-foreground underline" to="/roasters/submit">
+							Add one
+						</Link>
+						?
+					</>
+				)}
 			</EmptyLine>
 		);
 	}
@@ -143,6 +148,15 @@ const Directory = ({
 	);
 };
 
+const directoryIntro = () => {
+	if (READ_ONLY) {
+		return "The specialty roasters captured in the Nouveau archive.";
+	}
+	return DEMO
+		? "The admin can refresh these catalogs on request."
+		: "The specialty roasters we're watching around the clock.";
+};
+
 /**
  * The directory: every active roaster in one hairline table. Lots is the
  * roaster's current lot count and New the lots first seen inside the last
@@ -155,6 +169,7 @@ const Directory = ({
 const RoastersComponent = () => {
 	const roasters = useQuery(api.roasters.listActive, {});
 	const { isAuthenticated } = useConvexAuth();
+	const canWatch = !READ_ONLY && isAuthenticated;
 	const [search, setSearch] = useState("");
 
 	const visible =
@@ -166,17 +181,19 @@ const RoastersComponent = () => {
 		<Page>
 			<PageTitle
 				count={roasters?.length}
-				lede="The specialty roasters we're watching around the clock."
+				lede={directoryIntro()}
 				title="Roasters"
 			>
-				{isAuthenticated && (
+				{canWatch && (
 					<Link className={navLinkClass} to="/settings/alerts">
 						Your watches
 					</Link>
 				)}
-				<Link className={navLinkClass} to="/roasters/submit">
-					Add a roaster
-				</Link>
+				{!READ_ONLY && !DEMO && (
+					<Link className={navLinkClass} to="/roasters/submit">
+						Add a roaster
+					</Link>
+				)}
 			</PageTitle>
 			<div className="mt-10 md:mt-12">
 				<SearchField
@@ -185,7 +202,7 @@ const RoastersComponent = () => {
 					value={search}
 				/>
 			</div>
-			<Directory canWatch={isAuthenticated} visible={visible} />
+			<Directory canWatch={canWatch} visible={visible} />
 		</Page>
 	);
 };

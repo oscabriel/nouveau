@@ -6,10 +6,17 @@ import { components } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { query } from "./_generated/server";
-import { ALERT_WORTHY_TYPES, MAX_WATCHES_PER_USER } from "./constants";
+import {
+	ALERT_WORTHY_TYPES,
+	DEMO_DOMAINS,
+	MAX_WATCHES_PER_USER,
+} from "./constants";
 import { crawlStatusValidator, getCrawlStatus } from "./health";
 import type { CrawlStatus } from "./health";
 import { optionalUserId } from "./identity";
+import { mergedFacts } from "./lotFacts";
+import { lotAvailability } from "./lotStock";
+import { isDemo } from "./readOnly";
 import { familiesOf, tastingFamilyValidator } from "./tasting";
 import type { TastingFamily } from "./tasting";
 
@@ -114,10 +121,11 @@ const toCard = async (
 	const variantNames = moved
 		.map((doc) => doc?.name)
 		.filter((name): name is string => name !== undefined);
+	const facts = mergedFacts(product);
 	return {
 		detectedAt: event.detectedAt,
 		eventId: event._id,
-		families: familiesOf(product.roasterNotes ?? []),
+		families: familiesOf(facts.notes),
 		imageUrl: product.imageUrl ?? null,
 		// The lot's address pair (ADR-0011): the drop table links
 		// /roaster/$roasterSlug/$lotHandle instead of the shop URL.
@@ -126,8 +134,8 @@ const toCard = async (
 		minPriceCents: product.minPriceCents ?? null,
 		newPriceCents: event.newPriceCents ?? null,
 		oldPriceCents: event.oldPriceCents ?? null,
-		origin: product.origin ?? null,
-		process: product.process ?? null,
+		origin: facts.origin,
+		process: facts.process,
 		productId: product._id,
 		productName: product.name,
 		roasterCity: roaster.city,
@@ -210,6 +218,83 @@ export const dropCards = async (
 	);
 	return cards.filter(nonNull).slice(0, limit);
 };
+
+// Prefer lots that show a bag size and an origin in the demo. Use a stable
+// sample across refreshes, even when all lots have the same lastSeenAt.
+const catalogScore = (lot: Doc<"products">) =>
+	Number(!!lot.weightOptions?.length) + Number(!!lot.origin);
+
+export const sampleAvailableLots = async (
+	ctx: QueryCtx,
+	roasterId: Id<"roasters">
+) => {
+	const lots = await ctx.db
+		.query("products")
+		.withIndex("by_roaster_and_external_id", (q) =>
+			q.eq("roasterId", roasterId)
+		)
+		.order("desc")
+		.take(6);
+	return (
+		lots
+			.filter((lot) => lotAvailability(lot) && !lot.missedCrawls)
+			// oxlint-disable-next-line unicorn/no-array-sort -- ES2021 backend; filter created a new array
+			.sort((a, b) => catalogScore(b) - catalogScore(a))
+	);
+};
+
+const LOTS_PER_SHOP = 3;
+export const demoCatalog = query({
+	args: {},
+	handler: async (ctx) => {
+		if (!isDemo()) {
+			return [];
+		}
+		const roasters = await ctx.db
+			.query("roasters")
+			.withIndex("by_status_and_state", (q) => q.eq("status", "active"))
+			.take(DEMO_DOMAINS.size);
+		const shops = await Promise.all(
+			roasters.map(async (roaster) => {
+				const lots = await sampleAvailableLots(ctx, roaster._id);
+				return lots.slice(0, LOTS_PER_SHOP).map((lot) => ({
+					checkedAt: lot.lastSeenAt,
+					imageUrl: lot.imageUrl ?? null,
+					lotHandle: lot.handle,
+					minPriceCents: lot.minPriceCents ?? null,
+					origin: mergedFacts(lot).origin,
+					productId: lot._id,
+					productName: lot.name,
+					roasterCity: roaster.city,
+					roasterName: roaster.name,
+					roasterSlug: roaster.slug,
+					roasterState: roaster.state,
+					type: "catalog" as const,
+				}));
+			})
+		);
+		// Show one lot from each shop before showing a second.
+		return Array.from({ length: LOTS_PER_SHOP }, (_, index) =>
+			shops.map((lots) => lots[index]).filter((lot) => lot !== undefined)
+		).flat();
+	},
+	returns: v.array(
+		v.object({
+			checkedAt: v.number(),
+			imageUrl: v.union(v.string(), v.null()),
+			lotHandle: v.string(),
+			minPriceCents: v.union(v.number(), v.null()),
+			origin: v.union(v.string(), v.null()),
+			productId: v.id("products"),
+			productName: v.string(),
+			roasterCity: v.string(),
+			roasterName: v.string(),
+			roasterSlug: v.string(),
+			roasterState: v.string(),
+			type: v.literal("catalog"),
+		})
+	),
+});
 
 export const globalFeed = query({
 	args: { limit: v.optional(v.number()) },

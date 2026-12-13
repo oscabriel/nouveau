@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { register as registerAgent } from "@convex-dev/agent/test";
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
+import { Workpool } from "@convex-dev/workpool";
 import { register as registerWorkpool } from "@convex-dev/workpool/test";
 import { register as registerFirecrawl } from "@firecrawl/firecrawl-convex/test";
 import { convexTest } from "convex-test";
@@ -1018,20 +1019,23 @@ test("latest hydrates the ranked picks with availability and image", async () =>
 		runId: run._id,
 		summary: "One floral lot.",
 	});
+	const finished = await f.t.run((ctx) => ctx.db.get(run._id));
+	expect.assert(finished);
+	const expiresAt = finished.updatedAt + SHORTLIST_TTL_MS;
 	expect(
 		await f.user.query(api.recommendations.latest, {
-			now: NOW + SHORTLIST_TTL_MS - 1,
+			now: expiresAt,
 		})
 	).toMatchObject({ status: "ready" });
 	expect(
 		await f.user.query(api.recommendations.latest, {
-			now: NOW + SHORTLIST_TTL_MS + 1,
+			now: expiresAt + 1,
 		})
 	).toBeNull();
 	await f.t.run((ctx) => ctx.db.patch(run._id, { status: "running" }));
 	expect(
 		await f.user.query(api.recommendations.latest, {
-			now: NOW + SHORTLIST_TTL_MS + 1,
+			now: expiresAt + 1,
 		})
 	).toMatchObject({ status: "running" });
 	await f.t.run((ctx) => ctx.db.patch(run._id, { status: "ready" }));
@@ -1596,4 +1600,145 @@ test("sameShop compares registrable domains over https only", () => {
 	).toBe(true);
 	expect(sameShop("https://a.example/", "https://a.example.evil/")).toBe(false);
 	expect(sameShop("https://a.example/", "not a url")).toBe(false);
+});
+
+const demoFixture = async () => {
+	const f = await setup();
+	vi.stubEnv("WRITES_ENABLED", "admin");
+	vi.stubEnv("DEMO_PRESENTER", "never-send@example.com");
+	await f.t.run(async (ctx) => {
+		await ctx.db.patch(f.userId, { emailVerified: true });
+		await ctx.db.patch(f.roasterId, {
+			domain: "eastpole.coffee",
+			slug: "eastpole",
+		});
+	});
+	return f;
+};
+
+test("only the verified presenter can start a demo shortlist or refresh its stale catalog", async () => {
+	const f = await demoFixture();
+	vi.setSystemTime(NOW + FRESHNESS_MS + 1);
+	const args = { ...requestInput, requestKey: "not-authorized" };
+	await expect(f.t.mutation(api.recommendations.request, args)).rejects.toThrow(
+		"Sign in"
+	);
+	await expect(
+		f.other.mutation(api.recommendations.request, args)
+	).rejects.toThrow("Unknown user");
+	await f.t.run((ctx) => ctx.db.patch(f.userId, { emailVerified: false }));
+	await expect(request(f)).rejects.toThrow("Unknown user");
+	expect(
+		await f.t.run((ctx) => ctx.db.system.query("_scheduled_functions").take(1))
+	).toHaveLength(0);
+});
+
+test("a stale demo checks inventory once, then queues the agent only after a confirmed check", async () => {
+	const f = await demoFixture();
+	vi.setSystemTime(NOW + FRESHNESS_MS + 1);
+	const enqueue = vi.spyOn(Workpool.prototype, "enqueueAction");
+	try {
+		const runId = await request(f);
+		expect(await request(f)).toBe(runId);
+		expect(await readRun(f, runId)).toMatchObject({
+			status: "queued",
+			message: expect.stringContaining("Checking current"),
+		});
+		const jobs = await f.t.run((ctx) =>
+			ctx.db.system.query("_scheduled_functions").take(10)
+		);
+		expect(jobs.filter((j) => j.name === "crawler:crawlSource")).toHaveLength(
+			1
+		);
+		expect(enqueue).not.toHaveBeenCalled();
+		const args = { attempt: 1, runId, step: 1 };
+		await f.t.mutation(internal.recommendations.waitForInventory, args);
+		expect(enqueue).not.toHaveBeenCalled();
+		const now = Date.now();
+		await f.t.run((ctx) =>
+			ctx.db.patch(f.sourceId, {
+				lastSuccessAt: now,
+				runningSince: undefined,
+				market: {
+					confirmedAt: now,
+					country: "US",
+					currency: "USD",
+					url: "https://eastpole.coffee/",
+				},
+			})
+		);
+		await f.t.mutation(internal.recommendations.waitForInventory, {
+			...args,
+			step: 2,
+		});
+		expect(enqueue).toHaveBeenCalledTimes(1);
+	} finally {
+		enqueue.mockRestore();
+	}
+});
+
+test("a failed inventory check stops before calling OpenAI and a retry waits for fresh inventory", async () => {
+	const f = await demoFixture();
+	vi.setSystemTime(NOW + FRESHNESS_MS + 1);
+	const runId = await request(f);
+	await f.t.run((ctx) =>
+		ctx.db.patch(f.sourceId, {
+			runningSince: undefined,
+			health: "crawl_failed",
+		})
+	);
+	await f.t.mutation(internal.recommendations.waitForInventory, {
+		runId,
+		attempt: 1,
+		step: 1,
+	});
+	expect(await readRun(f, runId)).toMatchObject({
+		status: "failed",
+		message: expect.stringContaining("No recent US prices"),
+	});
+	await f.user.mutation(api.recommendations.retry, { runId });
+	await f.t.mutation(internal.recommendations.waitForInventory, {
+		runId,
+		attempt: 1,
+		step: 5,
+	});
+	expect(await readRun(f, runId)).toMatchObject({
+		attempt: 2,
+		status: "queued",
+		message: expect.stringContaining("Checking current"),
+	});
+	await f.t.mutation(internal.recommendations.waitForInventory, {
+		runId,
+		attempt: 2,
+		step: 5,
+	});
+	expect(await readRun(f, runId)).toMatchObject({ status: "failed" });
+});
+
+test("a fresh demo skips refresh and reports a rejected provider key without exposing the provider response", async () => {
+	const f = await demoFixture();
+	const runId = await request(f);
+	const source = await f.t.run((ctx) => ctx.db.get(f.sourceId));
+	expect(source?.runningSince).toBeUndefined();
+	const fetchMock = vi.fn(() =>
+		Promise.resolve(
+			Response.json(
+				{
+					error: {
+						code: "expired_secret_key",
+						message: "private provider message",
+						type: "invalid_request_error",
+					},
+				},
+				{ status: 401 }
+			)
+		)
+	);
+	vi.stubGlobal("fetch", fetchMock);
+	await f.t.action(internal.recommendationWorker.run, { runId, attempt: 1 });
+	expect(fetchMock).toHaveBeenCalledOnce();
+	const latest = await f.user.query(api.recommendations.latest, { now: NOW });
+	expect(latest?.status).toBe("failed");
+	expect(latest?.message).toContain("OpenAI API key");
+	expect(latest?.message).not.toContain("private provider message");
 });

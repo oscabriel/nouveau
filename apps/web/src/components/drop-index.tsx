@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { EmptyLine } from "@/components/page";
 import { ArrowCell, TableHoverImage } from "@/components/table";
 import { DROP_TYPE_LABEL, formatDropDate } from "@/lib/drops";
-import type { DropRow, DropType } from "@/lib/drops";
+import type { CatalogRow, DropRow, DropType } from "@/lib/drops";
 import { displayPriceCents, formatPrice } from "@/lib/format";
 import { bodyCell, headCell, headCellRight } from "@/lib/ui";
 
@@ -92,13 +92,15 @@ const DropTableRow = ({
 	withUnderRow,
 }: {
 	index: number;
-	row: DropRow;
+	row: DropRow | CatalogRow;
 	showRoaster: boolean;
 	/** The hairline moves to the under row so the pair reads as one entry. */
 	withUnderRow: boolean;
 }) => {
-	const eventPrice = displayPriceCents(row.newPriceCents);
-	const oldPrice = displayPriceCents(row.oldPriceCents);
+	const eventPrice =
+		row.type === "catalog" ? null : displayPriceCents(row.newPriceCents);
+	const oldPrice =
+		row.type === "price_drop" ? displayPriceCents(row.oldPriceCents) : null;
 	const minPrice = displayPriceCents(row.minPriceCents);
 	// A price-drop row shows the event's own price, old one struck; every
 	// other row shows the lot's lowest available price, "from" prefixed
@@ -160,12 +162,14 @@ const DropTableRow = ({
 			<td
 				className={`${bodyCell} text-muted-foreground hidden pr-4 whitespace-nowrap sm:table-cell`}
 			>
-				{DROP_TYPE_LABEL[row.type]}
+				{row.type === "catalog" ? "In stock" : DROP_TYPE_LABEL[row.type]}
 			</td>
 			<td
 				className={`${bodyCell} text-muted-foreground tnum pr-2 whitespace-nowrap md:pr-4`}
 			>
-				{formatDropDate(row.detectedAt)}
+				{formatDropDate(
+					row.type === "catalog" ? row.checkedAt : row.detectedAt
+				)}
 			</td>
 			<td
 				className={`${bodyCell} text-muted-foreground tnum hidden pr-4 text-right whitespace-nowrap sm:table-cell`}
@@ -205,7 +209,7 @@ export const dropTableColumnCount = (showRoaster: boolean): number =>
  * following the pointer. Generic over the row so a caller with a wider row
  * type (the personalized feed) gets it back unchanged in `underRow`.
  */
-export const DropTable = <Row extends DropRow>({
+export const DropTable = <Row extends DropRow | CatalogRow>({
 	className = "",
 	rows,
 	showRoaster = true,
@@ -223,6 +227,7 @@ export const DropTable = <Row extends DropRow>({
 }) => {
 	const tableRef = useRef<HTMLTableElement>(null);
 	const columnCount = dropTableColumnCount(showRoaster);
+	const catalog = rows[0]?.type === "catalog";
 	return (
 		<>
 			<table className={`w-full border-collapse ${className}`} ref={tableRef}>
@@ -248,10 +253,10 @@ export const DropTable = <Row extends DropRow>({
 							Origin
 						</th>
 						<th className={`${headCell} hidden sm:table-cell`} scope="col">
-							Event
+							{catalog ? "Status" : "Event"}
 						</th>
 						<th className={headCell} scope="col">
-							Released
+							{catalog ? "Checked" : "Released"}
 						</th>
 						<th className={`${headCellRight} hidden sm:table-cell`} scope="col">
 							Price
@@ -263,7 +268,9 @@ export const DropTable = <Row extends DropRow>({
 				</thead>
 				<tbody>
 					{rows.map((row, index) => (
-						<Fragment key={row.eventId}>
+						<Fragment
+							key={row.type === "catalog" ? row.productId : row.eventId}
+						>
 							<DropTableRow
 								index={index}
 								row={row}

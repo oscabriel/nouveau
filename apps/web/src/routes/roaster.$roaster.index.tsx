@@ -1,8 +1,7 @@
-import { useConvexAuth } from "@convex-dev/auth/react";
 import { api } from "@nouveau/backend/convex/_generated/api";
 import type { Id } from "@nouveau/backend/convex/_generated/dataModel";
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
-import { useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 
 import { CheckNowButton } from "@/components/check-now-button";
@@ -19,6 +18,7 @@ import {
 } from "@/components/page";
 import { StatusChip } from "@/components/status-chip";
 import { WatchButton } from "@/components/watch-button";
+import { DEMO, READ_ONLY } from "@/lib/env";
 import { plural } from "@/lib/format";
 import { ledeClass } from "@/lib/ui";
 import { useDocumentTitle } from "@/lib/use-document-title";
@@ -40,8 +40,9 @@ const DropHistoryBody = ({
 	if (history.length === 0) {
 		return (
 			<EmptyLine>
-				No alert-worthy drops recorded yet. The baseline crawl is still learning
-				this catalog.
+				{READ_ONLY
+					? "No alert-worthy drops recorded in this archive."
+					: "No new lots, restocks or price drops since the first catalog check."}
 			</EmptyLine>
 		);
 	}
@@ -69,6 +70,7 @@ const RoasterComponent = () => {
 	const { roaster: slug } = route.useParams();
 	const roaster = useQuery(api.roasters.getBySlug, { slug });
 	const { isAuthenticated } = useConvexAuth();
+	const signedIn = !READ_ONLY && isAuthenticated;
 	useDocumentTitle(roaster?.name);
 
 	if (roaster === undefined) {
@@ -85,27 +87,33 @@ const RoasterComponent = () => {
 	return (
 		<Page>
 			<PageTitle title={roaster.name}>
-				{isAuthenticated && <WatchButton roasterId={roaster.id} />}
+				{signedIn && <WatchButton roasterId={roaster.id} />}
 			</PageTitle>
 			<p className={ledeClass}>
 				{roaster.city}, {roaster.state}
-				<span aria-hidden className="mx-2">
-					·
-				</span>
-				<span className="tnum">{plural(roaster.followerCount, "watcher")}</span>
+				{(!DEMO || roaster.followerCount > 0) && (
+					<>
+						<span aria-hidden className="mx-2">
+							·
+						</span>
+						<span className="tnum">
+							{plural(roaster.followerCount, "watcher")}
+						</span>
+					</>
+				)}
 			</p>
 			<div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
 				<StatusChip status={roaster.status} />
-				{isAuthenticated && (
+				{signedIn && (
 					<CheckNowButton roasterId={roaster.id} status={roaster.status} />
 				)}
 			</div>
 
-			<div className="mt-16 md:mt-24">
-				<DropHistory roasterId={roaster.id} />
+			<div className="mt-12 md:mt-16">
+				<Lots roasterId={roaster.id} slug={roaster.slug} />
 			</div>
 			<div className="mt-16 md:mt-24">
-				<Lots roasterId={roaster.id} slug={roaster.slug} />
+				<DropHistory roasterId={roaster.id} />
 			</div>
 		</Page>
 	);

@@ -1,7 +1,9 @@
 import { describe, expect, test, vi } from "vitest";
 
 import {
+	buildLotCopy,
 	classifyLot,
+	distinctNotes,
 	extractRoasterNotes,
 	fetchFirstFeedPage,
 	isWholesale,
@@ -65,6 +67,8 @@ const fullPage = (startId: number): string =>
 			feedProduct(startId + i)
 		)
 	);
+
+const noteValues = (values: string[]) => values.map((note) => ({ note }));
 
 describe("shopifyProductsUrl", () => {
 	test("targets the shop origin with the page size and page number", () => {
@@ -860,6 +864,13 @@ describe("stripHtml", () => {
 const fromTags = (tags: string[]) => parseLotAttributes({ tags });
 
 describe("parseLotAttributes", () => {
+	test("conflicting bare roast tags defer to the labelled roast", () => {
+		const tags = ["Light", "medium"];
+		expect(
+			parseLotAttributes({ tags, blockText: "Roast Level: Medium" })
+		).toEqual({ roastLevel: "Medium" });
+		expect(fromTags(tags)).toEqual({});
+	});
 	test("reads the Proud Mary convention", () => {
 		expect(
 			fromTags(["Coffee", "For: Filter", "From: Ethiopia", "Process: Natural"])
@@ -1100,8 +1111,69 @@ describe("parseLotAttributes", () => {
 		).toEqual({
 			elevation: "1,900 masl",
 			origin: "Tanzania",
+			producer: "Iyenga FCS",
+			region: "Mbozi",
 			process: "Washed",
 			variety: "Bourbon",
+		});
+	});
+
+	test("separates East Pole Decaf's table from the narrative and keeps every field", () => {
+		const bodyHtml = [
+			"PRODUCER",
+			"Popayan Reserve Co-Op",
+			"AMOUNT",
+			"12 oz. retail bag",
+			"ORIGIN",
+			"Popayan, Colombia",
+			"ALTITUDE",
+			"1,600 meters above sea level",
+			"VARIETY",
+			"Caturra, Castillo, Colombia",
+			"PROCESS",
+			"Sugarcane",
+			"TASTING NOTES",
+			"Dark chocolate, Graham, Cranberry",
+			"About this coffee:",
+			"Grown in Popayan.",
+		]
+			.map((line) => `<p>${line}</p>`)
+			.join("");
+		expect(buildLotCopy({ bodyHtml })).toEqual({
+			description: "Grown in Popayan.",
+			producer: "Popayan Reserve Co-Op",
+			origin: "Colombia",
+			region: "Popayan",
+			elevation: "1,600 meters above sea level",
+			variety: "Caturra, Castillo, Colombia",
+			process: "Sugarcane",
+			roasterNotes: ["Dark chocolate", "Graham", "Cranberry"],
+		});
+	});
+
+	test("keeps countries in a blend out of region and accepts an approximate elevation", () => {
+		expect(
+			buildLotCopy({
+				bodyHtml:
+					"ORIGIN\nBrazil, Colombia\nALTITUDE\n~1,600 meters above sea level",
+			})
+		).toEqual({
+			origin: "Brazil, Colombia",
+			elevation: "~1,600 meters above sea level",
+		});
+	});
+
+	test("removes repeated labelled facts but keeps prose, price disclosures and unfamiliar fields", () => {
+		expect(
+			buildLotCopy({
+				bodyHtml:
+					"Location: El Cedral\nElevation: 1700m\nVariety: SL-28\nFOB cost: $7/lb\nA small farm.",
+			})
+		).toMatchObject({
+			region: "El Cedral",
+			elevation: "1700m",
+			variety: "SL-28",
+			description: "FOB cost: $7/lb A small farm.",
 		});
 	});
 
@@ -1861,6 +1933,33 @@ describe("pageElements (ADR-0010)", () => {
 		]);
 	});
 
+	test("a tasting sentence inside a long paragraph proposes complete phrases", () => {
+		const text = `${"The harvest was late. ".repeat(20)}In the cup we find peach tea, ripe stone fruit, and key lime.`;
+		expect(pageElements(text).noteCandidates).toEqual(
+			expect.arrayContaining(["peach tea", "ripe stone fruit", "key lime"])
+		);
+	});
+
+	test("the full accepted descriptor wins over vocabulary fragments but preserves separate notes", () => {
+		expect(
+			distinctNotes(
+				noteValues(["apple", "Apple Tart", "tea", "Peach Tea", "Round"]),
+				["Apple Tart, Peach Tea"]
+			)
+		).toEqual(noteValues(["Apple Tart", "Peach Tea"]));
+		expect(
+			distinctNotes(noteValues(["apple", "Green Apple"]), [
+				"Apple, Green Apple",
+			])
+		).toHaveLength(2);
+		expect(distinctNotes(noteValues(["apple"]), ["Green Apple"])).toEqual(
+			noteValues(["apple"])
+		);
+		expect(distinctNotes(noteValues(["apple", "pineapple"]), [])).toHaveLength(
+			2
+		);
+	});
+
 	test("the note candidates are the note lines split, then the flavor terms the page names, distinct and verifier-clean", () => {
 		// "Prunes" twice, once per line; "washed" is a process, not a flavor
 		// term; "Nutmeg" is both a split note and a vocabulary term, once.
@@ -1905,7 +2004,8 @@ describe("pageFactsFromPicks (ADR-0010)", () => {
 			elevation: "2050 MASL",
 			process: "Washed",
 			producer: "Jorge Rojas",
-			region: "Planadas, Tolima, Colombia",
+			origin: "Colombia",
+			region: "Planadas, Tolima",
 			variety: "Chiroso",
 		});
 	});
@@ -1975,6 +2075,10 @@ describe("pageFactsFromPicks (ADR-0010)", () => {
 			region: "Gedeb",
 		});
 		expect(pageFactsFromPicks({ region: "Origin: Colombia" })).toEqual({});
+		expect(pageFactsFromPicks({ region: "Origin" })).toEqual({});
+		expect(pageFactsFromPicks({ region: "Colombia, Ethiopia" })).toEqual({
+			origin: "Colombia, Ethiopia",
+		});
 		expect(
 			pageFactsFromPicks({ region: "Rwanda - Rulindo Murambi - Washed" })
 		).toEqual({});
@@ -2061,7 +2165,12 @@ interface ProbePage {
 	confidence: Record<string, number>;
 	name: string;
 	noteLines: string[];
-	picks: Partial<Record<Exclude<keyof PageFacts, "tastingNotes">, string>>;
+	picks: Partial<
+		Record<
+			Exclude<keyof PageFacts, "tastingNotes" | "producers" | "origin">,
+			string
+		>
+	>;
 	text: string;
 	url: string;
 }
@@ -2077,7 +2186,8 @@ describe("the probe pages, line in and fact out (ADR-0010)", () => {
 			elevation: "1600 Meters",
 			process: "Washed",
 			producer: "Carlos Enrique Posada Vásquez (Fincas San Carlos)",
-			region: "La Palma, Chalatenango, El Salvador",
+			origin: "El Salvador",
+			region: "La Palma, Chalatenango",
 			tastingNotes: ["red plum", "brown sugar", "black tea"],
 			variety: "Pacamara",
 		},
@@ -2093,7 +2203,8 @@ describe("the probe pages, line in and fact out (ADR-0010)", () => {
 			elevation: "1350masl",
 			process: "Washed",
 			producer: "Cipres",
-			region: "Chiapas, Mexico",
+			origin: "Mexico",
+			region: "Chiapas",
 			tastingNotes: ["Red Apple", "Milk Chocolate", "Hazelnut"],
 			variety: "Caturra, Typica, Marsellesa",
 		},
@@ -2153,7 +2264,8 @@ describe("the probe pages, line in and fact out (ADR-0010)", () => {
 			elevation: "2050 MASL",
 			process: "Washed",
 			producer: "Jorge Rojas",
-			region: "Planadas, Tolima, Colombia",
+			origin: "Colombia",
+			region: "Planadas, Tolima",
 			variety: "Chiroso",
 		},
 		sey: {

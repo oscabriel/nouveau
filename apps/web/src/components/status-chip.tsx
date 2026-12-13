@@ -1,5 +1,6 @@
 import type { CrawlStatus } from "@nouveau/backend/convex/health";
 
+import { DEMO, READ_ONLY } from "@/lib/env";
 import { relativeTime } from "@/lib/format";
 
 /**
@@ -20,6 +21,14 @@ const DOT = {
 const chipLine = (status: CrawlStatus): string => {
 	if (status.checking) {
 		return "Checking now — reading the shop";
+	}
+	if (DEMO) {
+		if (status.health === "crawl_failed") {
+			return "Last check failed";
+		}
+		return status.lastSuccessAt === null
+			? "Awaiting first check"
+			: `Last checked ${relativeTime(status.lastSuccessAt)}`;
 	}
 	switch (status.health) {
 		case "watching": {
@@ -68,6 +77,26 @@ export const StatusChip = ({
 	compact?: boolean;
 	status: CrawlStatus;
 }) => {
+	if (READ_ONLY) {
+		const lastAt = status.lastSuccessAt ?? status.lastCheckedAt;
+		const full =
+			lastAt === null
+				? "Archived snapshot"
+				: `Archived snapshot, last checked ${relativeTime(lastAt)}`;
+		const label = compact ? "Archived" : full;
+		return (
+			<span
+				className="text-muted-foreground inline-flex items-center gap-2 text-sm leading-snug md:text-[15px]"
+				title={compact ? full : undefined}
+			>
+				<span
+					aria-hidden
+					className="bg-muted-foreground/50 inline-block size-2 shrink-0 rounded-full"
+				/>
+				{label}
+			</span>
+		);
+	}
 	const line = chipLine(status);
 	const label = compact ? (line.split(" — ")[0] ?? line) : line;
 	return (

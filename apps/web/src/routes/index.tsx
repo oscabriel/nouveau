@@ -1,15 +1,16 @@
-import { useConvexAuth } from "@convex-dev/auth/react";
 import { api } from "@nouveau/backend/convex/_generated/api";
-import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "convex/react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useConvexAuth, useQuery } from "convex/react";
 import { useRef, useState } from "react";
 
-import { DropIndex } from "@/components/drop-index";
+import { DropIndex, DropTable } from "@/components/drop-index";
 import { LatestTiles } from "@/components/latest-tiles";
 import { Loader } from "@/components/loader";
 import { NextBagLink } from "@/components/next-bag-sheet";
 import { SignInCta } from "@/components/sign-in-cta";
 import { BRANCH_HEIGHT, BRANCH_SRC, BRANCH_WIDTH } from "@/lib/branch";
+import { DEMO, READ_ONLY } from "@/lib/env";
+import { primaryButtonClass } from "@/lib/ui";
 
 /*
  * Direction contract (owner-pinned references, 2026-09-16):
@@ -41,6 +42,13 @@ const INDEX_LIMIT = 50;
  */
 const PrimarySlot = () => {
 	const { isAuthenticated, isLoading } = useConvexAuth();
+	if (READ_ONLY || (DEMO && !isAuthenticated)) {
+		return (
+			<Link className={primaryButtonClass} to="/roasters">
+				Browse the roasters
+			</Link>
+		);
+	}
 	if (isLoading) {
 		return null;
 	}
@@ -144,6 +152,36 @@ const Wordmark = () => (
 	</h1>
 );
 
+const DemoCatalog = () => {
+	const rows = useQuery(api.feed.demoCatalog, {});
+	if (rows === undefined) {
+		return <Loader />;
+	}
+	if (rows.length === 0) {
+		return (
+			<Link className="underline" to="/roasters">
+				Browse all roasters
+			</Link>
+		);
+	}
+	return (
+		<section aria-labelledby="catalog-heading">
+			<div className="flex items-baseline justify-between gap-4">
+				<h2 className="text-lg md:text-2xl" id="catalog-heading">
+					In stock <span className="tnum text-xs">({rows.length})</span>
+				</h2>
+				<Link
+					className="text-muted-foreground hover:text-foreground text-sm underline"
+					to="/roasters"
+				>
+					Browse all roasters
+				</Link>
+			</div>
+			<DropTable className="mt-6" rows={rows} />
+		</section>
+	);
+};
+
 /** One page for both states (ADR-0014); only the primary slot differs. */
 const LandingComponent = () => {
 	const feed = useQuery(api.feed.globalFeed, { limit: INDEX_LIMIT });
@@ -168,8 +206,9 @@ const LandingComponent = () => {
 					<div className="mt-16 px-5 md:mt-14 md:px-10">
 						<LatestTiles />
 					</div>
-					<div className="mt-16 px-5 md:mt-20 md:px-10">
-						<DropIndex rows={feed} />
+					<div className="mt-16 space-y-16 px-5 md:mt-20 md:px-10">
+						{(!DEMO || feed.length > 0) && <DropIndex rows={feed} />}
+						{DEMO && <DemoCatalog />}
 					</div>
 				</>
 			)}

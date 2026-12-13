@@ -246,8 +246,8 @@ export default defineSchema({
 		// has no confidence.
 		pageFactConfidence: v.optional(pageFactConfidenceValidator),
 		// Facts read off the rendered product page (ADR-0005). Owned by the
-		// page scrape (pageFacts.ts); lotCopyFields never writes it. Reads merge
-		// with the feed winning (lotFacts.mergedFacts).
+		// page scrape (pageFacts.ts); lotCopyFields never writes it. Reads combine
+		// the two sources in lotFacts.mergedFacts.
 		pageFacts: v.optional(pageFactsValidator),
 		// How many times the page has been read for pageFacts, whatever the
 		// outcome (facts, nothing, or a page that could not be read). Owned by

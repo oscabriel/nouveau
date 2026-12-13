@@ -482,17 +482,17 @@ describe("commit: variant burst collapse (#19 generalized)", () => {
 	});
 });
 
-describe("commit: variant diffing", () => {
-	const diff = async (
-		before: ExtractedProduct["variants"][number],
-		after: ExtractedProduct["variants"][number]
-	) => {
-		const fx = await setup();
-		await crawl(fx, T0, [product("a", [before])]);
-		await crawl(fx, T0 + CADENCE_MS, [product("a", [after])]);
-		return readAll(fx);
-	};
+const diff = async (
+	before: ExtractedProduct["variants"][number],
+	after: ExtractedProduct["variants"][number]
+) => {
+	const fx = await setup();
+	await crawl(fx, T0, [product("a", [before])]);
+	await crawl(fx, T0 + CADENCE_MS, [product("a", [after])]);
+	return readAll(fx);
+};
 
+describe("commit: variant diffing", () => {
 	test("no change emits nothing", async () => {
 		const variant = { available: true, name: "250g", priceCents: 1800 };
 		const state = await diff(variant, variant);
@@ -1001,15 +1001,15 @@ describe("commit: failures and captures", () => {
 	});
 });
 
-describe("commit: batching", () => {
-	const bigCatalog = (count: number) =>
-		Array.from({ length: count }, (_, i) =>
-			product(`p${i}`, [
-				{ available: true, name: "250g", priceCents: 1800 },
-				{ available: true, name: "1kg", priceCents: 5600 },
-			])
-		);
+const bigCatalog = (count: number) =>
+	Array.from({ length: count }, (_, i) =>
+		product(`p${i}`, [
+			{ available: true, name: "250g", priceCents: 1800 },
+			{ available: true, name: "1kg", priceCents: 5600 },
+		])
+	);
 
+describe("commit: batching", () => {
 	test("a catalog larger than one batch commits whole and finalizes once", async () => {
 		const count = COMMIT_BATCH_PRODUCTS * 2 + 7;
 		const fx = await setup();

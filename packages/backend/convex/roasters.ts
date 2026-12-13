@@ -107,11 +107,10 @@ const lotRowValidator = v.object({
 	// prices (unknown, not free).
 	minPriceCents: v.union(v.number(), v.null()),
 	name: v.string(),
-	// The lot's origin as the feed publishes it (filterable, shown on md+).
+	// The lot's origin as shown on the lot page (filterable, shown on md+).
 	origin: v.union(v.string(), v.null()),
 	// Roaster notes (§14.4): descriptors from the roaster's own copy, shown
-	// while picking a lot and while logging it. Feed notes first, else the
-	// page read's (ADR-0008: the grid column is what the sweep fills).
+	// while picking a lot and while logging it. Match the lot page.
 	roasterNotes: v.union(v.string(), v.null()),
 	// The same descriptors one by one with their wheel family, for the
 	// table's colored pills (owner, 2026-09-21); empty when there are none.
@@ -119,19 +118,22 @@ const lotRowValidator = v.object({
 	status: v.union(v.literal("current"), v.literal("archived")),
 });
 
-const toLotRow = (lot: Doc<"products">): Infer<typeof lotRowValidator> => ({
-	available: lotAvailability(lot),
-	grams: lot.weightOptions ?? [],
-	handle: lot.handle,
-	id: lot._id,
-	imageUrl: lot.imageUrl ?? null,
-	minPriceCents: lot.minPriceCents ?? null,
-	name: lot.name,
-	origin: lot.origin ?? null,
-	roasterNotes: joinNotes(mergedFacts(lot).notes),
-	roasterTags: tagNotes(mergedFacts(lot).notes),
-	status: lot.status,
-});
+const toLotRow = (lot: Doc<"products">): Infer<typeof lotRowValidator> => {
+	const { notes, origin } = mergedFacts(lot);
+	return {
+		available: lotAvailability(lot),
+		grams: lot.weightOptions ?? [],
+		handle: lot.handle,
+		id: lot._id,
+		imageUrl: lot.imageUrl ?? null,
+		minPriceCents: lot.minPriceCents ?? null,
+		name: lot.name,
+		origin,
+		roasterNotes: joinNotes(notes),
+		roasterTags: tagNotes(notes),
+		status: lot.status,
+	};
+};
 
 /** The grid's optional filters; every field absent means "no filter". */
 const lotFilterValidator = v.object({
@@ -173,7 +175,9 @@ const matchesLotFilters = (
 	if (
 		args.origin !== undefined &&
 		args.origin !== "" &&
-		!(lot.origin ?? "").toLowerCase().includes(args.origin.toLowerCase())
+		!(mergedFacts(lot).origin ?? "")
+			.toLowerCase()
+			.includes(args.origin.toLowerCase())
 	) {
 		return false;
 	}

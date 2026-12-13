@@ -1,10 +1,10 @@
-import { useConvexAuth } from "@convex-dev/auth/react";
 import { api } from "@nouveau/backend/convex/_generated/api";
 import type { Id } from "@nouveau/backend/convex/_generated/dataModel";
-import { useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 
 import { SignInCta } from "@/components/sign-in-cta";
+import { DEMO, READ_ONLY } from "@/lib/env";
 import { describeMutationError } from "@/lib/errors";
 import { navLinkClass } from "@/lib/ui";
 
@@ -13,6 +13,19 @@ import type { Run } from "./stat-strip";
 const selectClass =
 	"text-foreground focus-visible:border-foreground h-8 min-w-0 flex-1 border-b bg-transparent text-[13px] outline-none";
 
+const Visitor = () =>
+	DEMO ? (
+		<p className="text-muted-foreground text-xs">
+			Public view · Only the admin can start a run.
+		</p>
+	) : (
+		<div className="flex flex-col gap-2">
+			<SignInCta />
+			<span className="text-muted-foreground text-xs">
+				Sign in to start a run. Watching needs no account.
+			</span>
+		</div>
+	);
 /**
  * The run controls: a hairline select over the active roasters, START as
  * a caps action, and STOP beside it while the viewer's own run is going. START
@@ -28,31 +41,29 @@ export const RoasterPicker = ({
 	run: Run | null;
 }) => {
 	const { isAuthenticated, isLoading } = useConvexAuth();
-	const roasters = useQuery(
-		api.roasters.listActive,
-		isAuthenticated ? {} : "skip"
-	);
-	const me = useQuery(api.users.getCurrentUser, isAuthenticated ? {} : "skip");
+	const signedIn = !READ_ONLY && isAuthenticated;
+	const roasters = useQuery(api.roasters.listActive, signedIn ? {} : "skip");
+	const me = useQuery(api.users.getCurrentUser, signedIn ? {} : "skip");
 	const start = useMutation(api.nerdStuff.start);
 	const stop = useMutation(api.nerdStuff.stop);
 	const [roasterId, setRoasterId] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [failure, setFailure] = useState<string | null>(null);
 
+	if (READ_ONLY) {
+		return (
+			<p className="text-muted-foreground text-xs">
+				Read-only archive. Pipeline runs are paused; recent traces stay
+				viewable.
+			</p>
+		);
+	}
 	if (isLoading) {
 		return null;
 	}
-	if (!isAuthenticated) {
-		return (
-			<div className="flex flex-col gap-2">
-				<SignInCta />
-				<span className="text-muted-foreground text-xs">
-					Sign in to start a run. Watching needs no account.
-				</span>
-			</div>
-		);
+	if (!signedIn) {
+		return <Visitor />;
 	}
-
 	const going =
 		run !== null && (run.status === "running" || run.status === "queued");
 	const mine = going && me !== undefined && me !== null && run.userId === me.id;
@@ -109,12 +120,12 @@ export const RoasterPicker = ({
 			</select>
 			<button
 				className={`${navLinkClass} disabled:text-muted-foreground disabled:no-underline`}
-				disabled={busy}
+				disabled={busy || !picked}
 				onClick={onStart}
 				title={going ? "Stops the run going and starts this one." : undefined}
 				type="button"
 			>
-				Start
+				{going ? "Replace run" : "Start run"}
 			</button>
 			{mine && (
 				<button
@@ -125,6 +136,11 @@ export const RoasterPicker = ({
 				>
 					Stop
 				</button>
+			)}
+			{DEMO && (
+				<span className="text-muted-foreground w-full text-xs">
+					A run reads up to 3 pages and saves accepted facts.
+				</span>
 			)}
 			{failure !== null && (
 				<span className="text-muted-foreground w-full text-xs" role="alert">

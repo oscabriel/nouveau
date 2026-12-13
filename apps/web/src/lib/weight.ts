@@ -4,6 +4,7 @@ import type { WeightUnit } from "@nouveau/backend/convex/weightUnit";
 import { useQuery } from "convex/react";
 
 import { formatGrams } from "@/lib/format";
+import { READ_ONLY } from "@/lib/read-only";
 
 /**
  * Bag weights in the user's display unit (owner, 2026-09-21). Grams are the
@@ -65,7 +66,7 @@ export const formatWeight = (
  * subscribes to, so the extra mount costs no second query.
  */
 export const useWeightUnit = (): WeightUnit => {
-	const me = useQuery(api.users.getCurrentUser);
+	const me = useQuery(api.users.getCurrentUser, READ_ONLY ? "skip" : {});
 	return me?.weightUnit ?? DEFAULT_WEIGHT_UNIT;
 };
 

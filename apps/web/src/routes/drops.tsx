@@ -1,9 +1,8 @@
-import { useConvexAuth } from "@convex-dev/auth/react";
 import { api } from "@nouveau/backend/convex/_generated/api";
 import { TASTING_FAMILIES } from "@nouveau/backend/convex/tasting";
 import type { TastingFamily } from "@nouveau/backend/convex/tasting";
 import { createFileRoute, Link, getRouteApi } from "@tanstack/react-router";
-import { useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 
@@ -12,6 +11,7 @@ import { countByType, DropTable, DropTypeTabs } from "@/components/drop-index";
 import type { DropFilter } from "@/components/drop-index";
 import { Loader } from "@/components/loader";
 import { EmptyLine, Page, pagePadding, PageTitle } from "@/components/page";
+import { DEMO, READ_ONLY } from "@/lib/env";
 import {
 	hairlineInputClass,
 	hairlineSelectClass,
@@ -293,7 +293,16 @@ const emptyLine = (mine: boolean, filtered: boolean): React.ReactNode => {
 	if (filtered) {
 		return "No recent drop matches those filters.";
 	}
-	return "No drops yet. The crawlers are out there checking.";
+	return DEMO ? (
+		<>
+			No drops recorded yet.{" "}
+			<Link to="/" className="underline underline-offset-4">
+				Browse in-stock coffees
+			</Link>
+		</>
+	) : (
+		"No drops yet. The crawlers are out there checking."
+	);
 };
 
 /**
@@ -358,7 +367,11 @@ const FeedComponent = () => {
 		<Page bleed>
 			<div className={pagePadding}>
 				<PageTitle
-					lede="Every alert-worthy drop across every roaster Nouveau watches, as it happens."
+					lede={
+						READ_ONLY
+							? "Alert-worthy drops captured from specialty roasters during the live run."
+							: "New lots, restocks and price drops detected during catalog checks."
+					}
 					title="Drops"
 				/>
 			</div>

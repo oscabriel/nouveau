@@ -1,7 +1,6 @@
-import { useConvexAuth } from "@convex-dev/auth/react";
 import { api } from "@nouveau/backend/convex/_generated/api";
 import { useRouter } from "@tanstack/react-router";
-import { useConvex } from "convex/react";
+import { useConvexAuth, useConvex } from "convex/react";
 import { useEffect, useRef } from "react";
 
 import { buildSiteTools } from "@/lib/site-tools";

@@ -15,7 +15,8 @@ import {
 } from "./constants";
 import { redirectTarget } from "./handles";
 import { optionalUserId, requireUserId } from "./identity";
-import { joinNotes, notesList } from "./lotFacts";
+import { joinNotes, mergedFacts } from "./lotFacts";
+import { assertWritable } from "./readOnly";
 import { findSave, savedCards, savedCoffeeValidator } from "./savedCoffees";
 import {
 	MAX_TASTING_NOTE_LENGTH,
@@ -136,6 +137,7 @@ const hydrateLog = async (
 	if (roaster === null) {
 		return null;
 	}
+	const { notes } = mergedFacts(product);
 	return {
 		logId: log._id,
 		loggedAt: log.loggedAt,
@@ -143,8 +145,8 @@ const hydrateLog = async (
 			handle: product.handle,
 			id: product._id,
 			name: product.name,
-			roasterNotes: joinNotes(product.roasterNotes),
-			roasterTags: tagNotes(notesList(product.roasterNotes)),
+			roasterNotes: joinNotes(notes),
+			roasterTags: tagNotes(notes),
 			url: `${roaster.websiteUrl}/products/${product.handle}`,
 		},
 		notes: log.notes ?? null,
@@ -280,6 +282,7 @@ export const createLog = mutation({
 		tastingNotes: v.optional(v.array(tastingNoteValidator)),
 	},
 	handler: async (ctx, args) => {
+		assertWritable();
 		const userId = await requireUserId(ctx);
 		const notes = args.notes?.trim();
 		checkInput(args.rating, notes);
@@ -332,6 +335,7 @@ export const updateLog = mutation({
 		tastingNotes: v.optional(v.union(v.array(tastingNoteValidator), v.null())),
 	},
 	handler: async (ctx, args) => {
+		assertWritable();
 		const userId = await requireUserId(ctx);
 		const log = await ctx.db.get(args.logId);
 		if (log === null) {
@@ -369,6 +373,7 @@ export const updateLog = mutation({
 export const deleteLog = mutation({
 	args: { logId: v.id("logs") },
 	handler: async (ctx, args) => {
+		assertWritable();
 		const userId = await requireUserId(ctx);
 		const log = await ctx.db.get(args.logId);
 		if (log === null) {

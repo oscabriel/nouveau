@@ -4,6 +4,10 @@ import type { FunctionReturnType } from "convex/server";
 /** One row of the global drop feed, as `api.feed.globalFeed` returns it. */
 export type DropRow = FunctionReturnType<typeof api.feed.globalFeed>[number];
 
+export type CatalogRow = FunctionReturnType<
+	typeof api.feed.demoCatalog
+>[number];
+
 export const DROP_TYPE_LABEL = {
 	back_in_stock: "Back in stock",
 	new: "New",

@@ -129,7 +129,7 @@ const makeCandidate = async (
 	if (!variant || variant.grams === undefined) {
 		return null;
 	}
-	// The lot's facts (feed columns, page facts filling gaps) lead as one
+	// The lot's merged facts lead as one
 	// labelled passage; description sentences follow.
 	const facts = factPassage(mergedFacts(product), canonicalOf(product));
 	const passage = (product.description ?? "").slice(0, 2500);

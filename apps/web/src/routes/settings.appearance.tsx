@@ -1,9 +1,10 @@
-import { useConvexAuth } from "@convex-dev/auth/react";
 import { createFileRoute } from "@tanstack/react-router";
+import { useConvexAuth } from "convex/react";
 
 import { Loader } from "@/components/loader";
 import { SignInPrompt } from "@/components/sign-in-cta";
 import { ThemeSwitch } from "@/components/theme-switch";
+import { READ_ONLY } from "@/lib/env";
 
 /**
  * The appearance tab: the single LIGHT / DARK switch (ADR-0013), one of
@@ -12,10 +13,10 @@ import { ThemeSwitch } from "@/components/theme-switch";
  */
 const AppearanceComponent = () => {
 	const { isAuthenticated, isLoading } = useConvexAuth();
-	if (isLoading) {
+	if (!READ_ONLY && isLoading) {
 		return <Loader />;
 	}
-	if (!isAuthenticated) {
+	if (!READ_ONLY && !isAuthenticated) {
 		return (
 			<SignInPrompt className="mt-10">
 				Nouveau follows the theme of your operating system. Sign in to invert

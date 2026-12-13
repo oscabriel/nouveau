@@ -25,6 +25,7 @@ import {
 } from "./_generated/server";
 import type { ActionCtx, MutationCtx } from "./_generated/server";
 import {
+	distinctNotes,
 	pageElements,
 	pageFactsFromPicks,
 	pageTextFromHtml,
@@ -56,6 +57,14 @@ import type {
 	PageFacts,
 } from "./lotFacts";
 import { lotShopUrl } from "./lotUrl";
+import {
+	CHOICE_FIELDS,
+	producerQuestion,
+	NOTE_QUESTION,
+	SENTENCE_QUESTION,
+	coffeePhrase,
+} from "./pageQuestions";
+import type { ChoiceField } from "./pageQuestions";
 import { emptyTraceDraft, MAX_TRACE_NOTES } from "./pipelineTrace";
 import type {
 	JevStatus,
@@ -64,6 +73,9 @@ import type {
 	TraceOutcome,
 	TraceSource,
 } from "./pipelineTrace";
+import { producerCandidates, producerVerdicts, producerKey } from "./producers";
+import type { ProducerCandidate } from "./producers";
+import { isDemo, isReadOnly } from "./readOnly";
 import { sentenceCandidates } from "./recommendationRules";
 
 /** Anyone can open a lot page, so the spend is capped deployment-wide. */
@@ -148,6 +160,8 @@ const JEV_STATE_LIMIT = 12_000;
 const NONE_OPTION = "none";
 /** A Noul at or above this is a yes. */
 const YES = 0.5;
+// A borderline mention can be a harvested cherry rather than a flavor.
+const MIN_NOTE_YES = 0.65;
 /** A page read contributes at most this many description sentences. */
 const MAX_PAGE_SENTENCES = 3;
 /** Firecrawl's rate limit: the page was never asked, so the shop is tried and the read is deferred, not counted (see readPage). */
@@ -173,54 +187,6 @@ const PAGE_FETCH_HEADERS: Record<string, string> = {
 	"user-agent":
 		"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36 nouveau-crawler",
 };
-
-/** A fact field Jev locates with one Choice over the page's lines. */
-type ChoiceField = Exclude<keyof PageFacts, "tastingNotes">;
-
-/** The Choice question for one fact field, over the page's lines. */
-const CHOICE_FIELDS: readonly (readonly [ChoiceField, string])[] = [
-	[
-		"elevation",
-		"Which of these states the elevation or altitude at which %COFFEE% was grown?",
-	],
-	["process", "Which of these terms names the process used for %COFFEE%?"],
-	[
-		"producer",
-		"Which of these names the producer, farm, or washing station of %COFFEE%?",
-	],
-	[
-		"region",
-		"Which of these names the growing region of %COFFEE%? A country alone is not a region.",
-	],
-	["roastLevel", "Which of these states the roast level of %COFFEE%?"],
-	["variety", "Which of these names the variety or varieties of %COFFEE%?"],
-];
-
-/**
- * One Noul per note candidate (ADR-0010, amended 2026-09-21), the note
- * spelled out. The unit Jev judges is the note, not the line: a line that
- * mixes a real note with a roast word no longer gets one verdict for both.
- * Sweet Bloom's featured-products block once passed the note question with
- * another blend's notes; the coffee is named, and another coffee the shop
- * sells is spelled out as a wrong answer.
- */
-const NOTE_QUESTION: JevQuestion = {
-	instructions:
-		'Is "%NOTE%" one of the flavor or aroma notes the roaster attributes to %COFFEE%, rather than a note of another coffee the shop sells, a roast level, a certification, a process, or brewing guidance?',
-	type: "noul",
-};
-
-const SENTENCE_QUESTION: JevQuestion = {
-	instructions:
-		"Does this sentence describe %COFFEE% (its flavor, aroma, character, or growing details) rather than the roaster, the shop, shipping, brewing advice, or other products?",
-	type: "noul",
-};
-
-/** How every question refers to the lot: by name when the read knows it. */
-const coffeePhrase = (name: string): string =>
-	name === ""
-		? "the one coffee sold on this product page"
-		: `"${name}", the one coffee sold on this product page`;
 
 /** The state's first line when the read knows the lot's name. */
 const coffeeLine = (name: string): string =>
@@ -266,7 +232,8 @@ export const pageJevState = (pageText: string, name: string): string =>
 export const pageJevQuestions = (
 	elements: PageElements,
 	sentences: readonly string[],
-	name = ""
+	name = "",
+	producers: ProducerCandidate[] = []
 ): Record<string, JevQuestion> => {
 	const coffee = coffeePhrase(name);
 	const questions: Record<string, JevQuestion> = {};
@@ -299,6 +266,12 @@ export const pageJevQuestions = (
 				.replaceAll("%COFFEE%", coffee),
 		};
 	}
+	for (const [i, candidate] of producers.entries()) {
+		questions[`producer_${i}`] = {
+			type: "noul",
+			instructions: producerQuestion(name, candidate.name, candidate.quote),
+		};
+	}
 	const sentenceQuestion: JevQuestion = {
 		...SENTENCE_QUESTION,
 		instructions: SENTENCE_QUESTION.instructions.replaceAll("%COFFEE%", coffee),
@@ -317,7 +290,10 @@ interface Picks {
 	facts: PageFacts;
 	sentences: string[];
 	/** Every candidate with its probability and verdict (ADR-0018), from the same answers. */
-	trace: Pick<TraceDraft, "canonical" | "notes" | "picks" | "sentences">;
+	trace: Pick<
+		TraceDraft,
+		"canonical" | "notes" | "picks" | "sentences" | "producerCandidates"
+	>;
 }
 
 /**
@@ -387,6 +363,52 @@ const traceNotes = (
 	return ranked.slice(0, MAX_TRACE_NOTES).map(({ item }) => item);
 };
 
+const applyProducerChecks = (
+	facts: PageFacts,
+	confidence: PageFactConfidence,
+	producers: ProducerCandidate[],
+	answers: Record<string, unknown>
+) => {
+	const producerChecks = producerVerdicts(producers, answers);
+	const accepted = producerChecks.filter((p) => p.kept);
+	// The old line choice remains a fallback for a name the proposer missed.
+	// Never let it restore a candidate Jev explicitly rejected.
+	if (accepted.length) {
+		facts.producers = accepted.map((p) => p.name);
+		confidence.producers = accepted.map((p) => p.probability);
+		delete facts.producer;
+	} else if (
+		facts.producer &&
+		producerChecks.some(
+			(p) => producerKey(p.name) === producerKey(facts.producer ?? "")
+		)
+	) {
+		delete facts.producer;
+	}
+	return producerChecks;
+};
+
+const acceptedNotes = (
+	answers: Record<string, unknown>,
+	elements: PageElements
+) => {
+	// The notes Jev passed, highest probability first, page order for ties,
+	// capped at MAX_NOTES before the cut so the cap is Jev's ranking.
+	const passedNotes: { index: number; note: string; probability: number }[] =
+		[];
+	for (const [index, note] of elements.noteCandidates.entries()) {
+		const yes = jevNoul(answers[`note_${index}`]);
+		if (yes !== null && yes >= MIN_NOTE_YES && yes <= 1) {
+			passedNotes.push({ index, note, probability: yes });
+		}
+	}
+	// oxlint-disable-next-line unicorn/no-array-sort -- ES2021 backend; passedNotes is this function's own array
+	passedNotes.sort(
+		(a, b) => b.probability - a.probability || a.index - b.index
+	);
+	return distinctNotes(passedNotes, elements.noteLines).slice(0, MAX_NOTES);
+};
+
 /**
  * The lines out of one answer map, then the facts cut from them. A choice
  * outside the sent lines or the none hatch is a protocol error and leaves
@@ -398,7 +420,8 @@ const traceNotes = (
 const picksFromAnswers = (
 	answers: Record<string, unknown>,
 	elements: PageElements,
-	sentences: readonly string[]
+	sentences: readonly string[],
+	producers: ProducerCandidate[]
 ): Picks => {
 	const picks: PageFacts = {};
 	const picked: Partial<Record<ChoiceField, number>> = {};
@@ -419,21 +442,7 @@ const picksFromAnswers = (
 			picked[field] = probability;
 		}
 	}
-	// The notes Jev passed, highest probability first, page order for ties,
-	// capped at MAX_NOTES before the cut so the cap is Jev's ranking.
-	const passedNotes: { index: number; note: string; probability: number }[] =
-		[];
-	for (const [index, note] of elements.noteCandidates.entries()) {
-		const yes = jevNoul(answers[`note_${index}`]);
-		if (yes !== null && yes >= YES) {
-			passedNotes.push({ index, note, probability: yes });
-		}
-	}
-	// oxlint-disable-next-line unicorn/no-array-sort -- ES2021 backend; passedNotes is this function's own array
-	passedNotes.sort(
-		(a, b) => b.probability - a.probability || a.index - b.index
-	);
-	const topNotes = passedNotes.slice(0, MAX_NOTES);
+	const topNotes = acceptedNotes(answers, elements);
 	if (topNotes.length > 0) {
 		picks.tastingNotes = topNotes.map((item) => item.note);
 	}
@@ -452,11 +461,20 @@ const picksFromAnswers = (
 	const keptSentences = approved.slice(0, MAX_PAGE_SENTENCES);
 	const facts = pageFactsFromPicks(picks);
 	const confidence: PageFactConfidence = {};
+	const producerChecks = applyProducerChecks(
+		facts,
+		confidence,
+		producers,
+		answers
+	);
 	for (const [field] of CHOICE_FIELDS) {
 		const probability = picked[field];
 		if (facts[field] !== undefined && probability !== undefined) {
 			confidence[field] = probability;
 		}
+	}
+	if (facts.origin && picked.region !== undefined) {
+		confidence.origin = picked.region;
 	}
 	// One probability per stored note, index-aligned with pageFacts.tastingNotes.
 	// A candidate is a fixed point of the verifier, so every stored note is a
@@ -484,7 +502,9 @@ const picksFromAnswers = (
 		const second = runnerUp(chosen.probabilities, chosen.choice);
 		return {
 			field,
-			kept: cut !== undefined,
+			kept:
+				cut !== undefined || (field === "region" && facts.origin !== undefined),
+			...(field === "region" && facts.origin ? { origin: facts.origin } : {}),
 			...(cut === undefined ? {} : { cut }),
 			...(chosen.choice === NONE_OPTION ? {} : { line: chosen.choice }),
 			...(probability === undefined ? {} : { probability }),
@@ -500,6 +520,7 @@ const picksFromAnswers = (
 		sentences: keptSentences,
 		trace: {
 			canonical: canonicalRead.trace,
+			...(producerChecks.length ? { producerCandidates: producerChecks } : {}),
 			notes: traceNotes(answers, elements, facts.tastingNotes ?? []),
 			picks: tracePicks,
 			sentences: sentenceNouls.map(({ probability, sentence }) => ({
@@ -551,6 +572,9 @@ const scheduleRead = async (
 export const request = mutation({
 	args: { lotId: v.string() },
 	handler: async (ctx, args) => {
+		if (isReadOnly() || isDemo()) {
+			return "none";
+		}
 		const productId = ctx.db.normalizeId("products", args.lotId);
 		if (productId === null) {
 			return "none";
@@ -883,12 +907,39 @@ export const readPageFacts = async (
 ): Promise<PageRead> => {
 	const pageStart = Date.now();
 	const page = await readPageWithinBudget(ctx, url, budget);
-	const pageText = page.text;
+	const pageMs = Date.now() - pageStart;
+	const read = await extractPageFacts({
+		apiKey: env.TYPESAFE_API_KEY,
+		known,
+		name,
+		onStage,
+		pageText: page.text,
+		url,
+	});
+	read.trace.source = page.source;
+	read.trace.stages.page = pageMs;
+	return read;
+};
+
+/** Production extraction after fetching, also used to evaluate saved page text. */
+export const extractPageFacts = async ({
+	apiKey,
+	known = "",
+	name,
+	onStage,
+	pageText,
+	url,
+}: {
+	apiKey: string | undefined;
+	known?: string;
+	name: string;
+	onStage?: (stage: RunStage) => Promise<void>;
+	pageText: string;
+	url: string;
+}): Promise<PageRead> => {
 	const trace: TraceDraft = {
 		...emptyTraceDraft(),
 		pageChars: pageText.length,
-		source: page.source,
-		stages: { page: Date.now() - pageStart },
 	};
 	const empty = (jev: JevStatus): PageRead => ({
 		canonical: {},
@@ -900,7 +951,6 @@ export const readPageFacts = async (
 		sentences: [],
 		trace,
 	});
-	const apiKey = env.TYPESAFE_API_KEY;
 	// Without the key the read still succeeds: the lot keeps its attempt
 	// stamp, the passages fall back to the regex path, and the next read
 	// after the retry window picks the Jev path up once the key is set.
@@ -910,9 +960,11 @@ export const readPageFacts = async (
 	if (pageText === "") {
 		return empty("unreachable");
 	}
-	const elements = pageElements(pageHead(pageText, name));
+	const head = pageHead(pageText, name);
+	const elements = pageElements(head);
+	const producers = producerCandidates(name, head);
 	const sentenceSpans = sentenceCandidates(pageText, known);
-	const questions = pageJevQuestions(elements, sentenceSpans, name);
+	const questions = pageJevQuestions(elements, sentenceSpans, name, producers);
 	trace.questionCount = Object.keys(questions).length;
 	trace.optionCount = choiceOptions(elements).length;
 	await onStage?.("jev");
@@ -937,7 +989,8 @@ export const readPageFacts = async (
 	const { trace: verdicts, ...picks } = picksFromAnswers(
 		answer.answers,
 		elements,
-		sentenceSpans
+		sentenceSpans,
+		producers
 	);
 	return {
 		...picks,
@@ -1102,6 +1155,15 @@ export const store = internalMutation({
 			return null;
 		}
 		const canonical = args.canonical ?? {};
+		const previous = { ...product.pageFacts };
+		const previousConfidence = { ...product.pageFactConfidence };
+		if (args.facts.producers) {
+			delete previous.producer;
+			delete previousConfidence.producer;
+		} else if (args.facts.producer) {
+			delete previous.producers;
+			delete previousConfidence.producers;
+		}
 		await ctx.db.patch("products", args.productId, {
 			...attemptPatch(product),
 			// Each map is patched only when its facts are, and its confidence
@@ -1110,11 +1172,11 @@ export const store = internalMutation({
 				? {}
 				: {
 						pageFactConfidence: mergeConfidence(
-							product.pageFactConfidence,
+							previousConfidence,
 							args.facts,
 							args.confidence
 						),
-						pageFacts: { ...product.pageFacts, ...args.facts },
+						pageFacts: { ...previous, ...args.facts },
 					}),
 			...(Object.keys(canonical).length === 0
 				? {}

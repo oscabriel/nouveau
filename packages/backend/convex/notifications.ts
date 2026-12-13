@@ -25,6 +25,7 @@ import {
 	INBOX_CLAIM_TTL_MS,
 	MAX_ALERT_RECIPIENTS_PER_EVENT,
 } from "./constants";
+import { assertWritable, isDemo } from "./readOnly";
 
 const agentmail = new AgentMail(components.agentmail);
 
@@ -138,6 +139,11 @@ export const notifyWatchersOfEvent = async (
 	ctx: MutationCtx,
 	eventId: Id<"dropEvents">
 ): Promise<void> => {
+	// Off unless ALERT_EMAILS_ENABLED is "true": no ledger row, no send, and
+	// no inbox provisioning.
+	if (isDemo() || env.ALERT_EMAILS_ENABLED !== "true") {
+		return;
+	}
 	const event = await ctx.db.get(eventId);
 	if (event === null || !isAlertWorthy(event.type)) {
 		return;
@@ -429,6 +435,10 @@ export const provisionAlertInbox = internalAction({
 export const ensureAlertInbox = mutation({
 	args: {},
 	handler: async (ctx) => {
+		assertWritable();
+		if (isDemo()) {
+			return null;
+		}
 		const config = await ctx.db.query("appConfig").unique();
 		if (config?.alertInbox !== undefined) {
 			return null;

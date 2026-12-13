@@ -9,7 +9,10 @@ import { scanFlavorTerms } from "./flavorVocabulary";
 import type { PageFacts } from "./lotFacts";
 import {
 	NOTE_SEPARATOR,
+	pageLocation,
+	normalizeText,
 	splitNotes,
+	splitProducerNames,
 	verifyNote,
 	verifyElevation,
 	verifyNotes,
@@ -538,7 +541,8 @@ const ORIGIN_TAG = /^(?:origin|from|country)$/iu;
 const VARIETY_TAG = /^(?:variet(?:y|al|ies|als)|cultivar)$/iu;
 const REGION_TAG = /^region$/iu;
 const ELEVATION_TAG = /^(?:elevation|altitude)$/iu;
-const PRODUCER_TAG = /^(?:producer|farm|farmer)$/iu;
+const PRODUCER_TAG =
+	/^(?:producers?|farms?|farmers?|growers?|washing station)$/iu;
 /**
  * A place name: letters and light punctuation, a few words at most.
  * `From:` is the loosest origin key (Proud Mary), so the value has to look
@@ -666,7 +670,7 @@ const matchCountries = (text: string): CountryMatch[] => {
 };
 
 /** Every country the text names, canonical spelling, in order, distinct. */
-const findCountries = (text: string): string[] =>
+export const findCountries = (text: string): string[] =>
 	matchCountries(unslug(text)).map((match) => match.name);
 
 /**
@@ -702,7 +706,7 @@ const BARE_PROCESS_TAG = new RegExp(
 );
 
 /** Every process term the text names, roaster's casing, distinct. */
-const findProcesses = (text: string): string[] => {
+export const findProcesses = (text: string): string[] => {
 	const found: string[] = [];
 	for (const match of text.matchAll(PROCESS_TERM)) {
 		const term = match[0].replaceAll(/\s+/gu, " ");
@@ -756,7 +760,7 @@ const BODY_VARIETY_KEY = /^(?:variet(?:y|al|ies|als)|cultivar)$/iu;
 /** Heart writes `Location: Gedeb`; the value is the region. */
 const BODY_REGION_KEY = /^(?:region|location)$/iu;
 const BODY_ELEVATION_KEY = /^(?:elevation|altitude)$/iu;
-const BODY_PRODUCER_KEY = /^(?:producer|farm|farmer)$/iu;
+const BODY_PRODUCER_KEY = PRODUCER_TAG;
 /** East Pole's table: an all-caps header line, the value on the next line. */
 const TABLE_ORIGIN_HEADER = /^(?:ORIGIN|COUNTRY)$/u;
 const TABLE_PROCESS_HEADER = /^PROCESS$/u;
@@ -764,7 +768,8 @@ const TABLE_ROAST_HEADER = /^ROAST(?: LEVEL)?$/u;
 const TABLE_VARIETY_HEADER = /^(?:VARIETY|VARIETAL|CULTIVAR)$/u;
 const TABLE_REGION_HEADER = /^(?:REGION|LOCATION)$/u;
 const TABLE_ELEVATION_HEADER = /^(?:ELEVATION|ALTITUDE)$/u;
-const TABLE_PRODUCER_HEADER = /^(?:PRODUCER|FARM)$/u;
+const TABLE_PRODUCER_HEADER =
+	/^(?:PRODUCERS?|FARMS?|FARMERS?|GROWERS?|WASHING STATION)$/u;
 /** Body lines past this are prose; the sheet sits at the top. */
 const MAX_BODY_LINES = 80;
 
@@ -817,7 +822,11 @@ const push = (into: string[], values: string[]): void => {
 	}
 };
 
-const resolve = (tiers: Tiers, multi: boolean): string | undefined => {
+const resolve = (
+	tiers: Tiers,
+	multi: boolean,
+	separator = ", "
+): string | undefined => {
 	for (const tier of [
 		tiers.keyed,
 		tiers.slug,
@@ -830,7 +839,7 @@ const resolve = (tiers: Tiers, multi: boolean): string | undefined => {
 			// One roast level; a value with the word roast ("dark roast") is
 			// surer than a bare level ("dark") next to it.
 			return multi
-				? tier.join(", ")
+				? tier.join(separator)
 				: (tier.find((value) => /\broast\b/iu.test(value)) ?? tier[0]);
 		}
 	}
@@ -860,6 +869,9 @@ const emptyFields = (): Fields => ({
 
 const single = (verified: string | null): string[] =>
 	verified === null ? [] : [verified];
+
+const splitProducers = (value: string) =>
+	splitProducerNames(value).flatMap((part) => single(verifyProducer(part)));
 
 /** A keyed value (`Key: Value` tag or body line) into the tier it belongs to. */
 const readKeyed = (
@@ -904,7 +916,7 @@ const readKeyed = (
 	} else if (
 		tier === "keyed" ? PRODUCER_TAG.test(key) : BODY_PRODUCER_KEY.test(key)
 	) {
-		push(fields.producer[tier], single(verifyProducer(value)));
+		push(fields.producer[tier], splitProducers(value));
 	}
 };
 
@@ -936,6 +948,8 @@ const readTags = (tags: string[], fields: Fields): void => {
 };
 
 /** A line that is itself a table header, never a value: `AMOUNT`, `ROAST LEVEL`. */
+const TABLE_LABEL =
+	/^(?:PRODUCER|AMOUNT|ORIGIN|ALTITUDE|ELEVATION|VARIETY|PROCESS|TASTING NOTES|NOTES|REGION|LOCATION|FARM|ROAST LEVEL|COUNTRY|VARIETAL|CULTIVAR)$/u;
 const TABLE_HEADER_LINE = /^[A-Z][A-Z ]{1,24}$/u;
 
 /**
@@ -948,11 +962,26 @@ const readTableRow = (
 	header: string,
 	next: string
 ): boolean => {
-	if (TABLE_HEADER_LINE.test(next)) {
+	if (
+		TABLE_HEADER_LINE.test(next) &&
+		(!TABLE_PRODUCER_HEADER.test(header) || TABLE_LABEL.test(next))
+	) {
 		return TABLE_HEADER_LINE.test(header);
 	}
 	if (TABLE_ORIGIN_HEADER.test(header)) {
 		push(fields.origin.body, findCountries(next));
+		// Only split a labelled place ending with one country. A list of
+		// origins on a blend must never turn into a region.
+		const comma = next.lastIndexOf(",");
+		const place = next.slice(0, comma).trim();
+		const country = next.slice(comma + 1).trim();
+		if (
+			comma > 0 &&
+			CANONICAL_COUNTRY.has(country.toLowerCase()) &&
+			findCountries(place).length === 0
+		) {
+			push(fields.region.body, single(verifyRegion(place)));
+		}
 	} else if (TABLE_PROCESS_HEADER.test(header)) {
 		push(fields.process.body, findProcesses(next));
 	} else if (TABLE_ROAST_HEADER.test(header)) {
@@ -964,15 +993,21 @@ const readTableRow = (
 	} else if (TABLE_ELEVATION_HEADER.test(header)) {
 		push(fields.elevation.body, single(verifyElevation(next)));
 	} else if (TABLE_PRODUCER_HEADER.test(header)) {
-		push(fields.producer.body, single(verifyProducer(next)));
+		push(fields.producer.body, splitProducers(next));
 	} else {
 		return false;
 	}
 	return true;
 };
 
+// Some Shopify tables put both headers before their two values.
+const PRODUCER_AMOUNT =
+	/^PRODUCER\nAMOUNT\n(?<producer>[^\n]+)\n(?=\d+\s*oz\b)/gmu;
+const tableRows = (text: string) =>
+	text.replaceAll(PRODUCER_AMOUNT, "PRODUCER\n$<producer>\nAMOUNT\n");
+
 const readBody = (blockText: string, fields: Fields): void => {
-	const lines = blockText
+	const lines = tableRows(blockText)
 		.split("\n")
 		.map((line) => line.trim())
 		.filter((line) => line !== "")
@@ -1021,6 +1056,13 @@ export const parseLotAttributes = (
 	const titleRoast = ROAST_IN_TITLE.exec(title)?.[0];
 	push(fields.roast.title, titleRoast === undefined ? [] : [titleRoast]);
 	readBody(source.blockText ?? "", fields);
+	// Conflicting bare tags cannot settle a roast. Let the title or labelled copy decide.
+	if (
+		fields.roast.bare.length > 1 &&
+		!fields.roast.bare.some((value) => /\broast\b/iu.test(value))
+	) {
+		fields.roast.bare = [];
+	}
 	push(fields.origin.vendor, findCountries(source.vendor ?? ""));
 
 	const attributes: LotAttributes = {};
@@ -1031,7 +1073,7 @@ export const parseLotAttributes = (
 		["variety", resolve(fields.variety, false)],
 		["region", resolve(fields.region, false)],
 		["elevation", resolve(fields.elevation, false)],
-		["producer", resolve(fields.producer, false)],
+		["producer", resolve(fields.producer, true, "; ")],
 	];
 	for (const [key, value] of resolved) {
 		if (value !== undefined) {
@@ -1090,7 +1132,8 @@ const NOTES_PATTERNS: readonly { needsList: boolean; pattern: RegExp }[] = [
 	},
 	{
 		needsList: false,
-		pattern: /\bflavors\s+of\s+(?<clause>[^\u2014\u2013.!?\n]{5,160})/iu,
+		pattern:
+			/\b(?:flavou?rs|tastes?)\s+of\s+(?<clause>[^\u2014\u2013.!?\n]{5,160})/iu,
 	},
 	// Sey varies the subject ("In this cup we find", "In this year's cup we
 	// find", "In this Red Gesha separation we find"); "we find" is also
@@ -1226,6 +1269,17 @@ export const extractRoasterNotes = (
 	description: string,
 	tags: string[]
 ): string | null => {
+	const list = /^(?:TASTING NOTES|NOTES)\n(?<notes>[^\n]+)/mu.exec(description)
+		?.groups?.notes;
+	if (
+		list &&
+		!TABLE_HEADER_LINE.test(list) &&
+		list.length <= MAX_NOTE_LINE_LENGTH &&
+		!SENTENCE_PUNCTUATION.test(list) &&
+		splitNotes(list).length > 0
+	) {
+		return list;
+	}
 	const matched = matchClause(description);
 	if (matched !== null) {
 		return capAtWord(matched, ROASTER_NOTES_MAX_LENGTH);
@@ -1838,6 +1892,56 @@ export interface LotCopyInput {
 	vendor?: string | null;
 }
 
+// Keep the block boundaries for extraction. Only the display copy loses
+// labelled values that have a home in the fact list or the sizes table.
+const ABOUT_COFFEE = /^About this coffee:$/iu;
+
+const narrative = (text: string, facts: LotCopy): string => {
+	const lines = tableRows(text).split("\n");
+	const values = new Set([
+		facts.region,
+		facts.elevation,
+		facts.variety,
+		facts.producer,
+		facts.roastLevel,
+		facts.process,
+		facts.origin,
+	]);
+	const start = lines.findIndex((line) => line !== "New Column");
+	let offset = Math.max(start, 0);
+	while (
+		TABLE_LABEL.test(lines[offset] ?? "") &&
+		lines[offset + 1] &&
+		!TABLE_LABEL.test(lines[offset + 1])
+	) {
+		offset += 2;
+	}
+	if (start === -1 || offset < start + 4) {
+		offset = 0;
+	} else if (ABOUT_COFFEE.test(lines[offset] ?? "")) {
+		offset += 1;
+	}
+	return lines
+		.slice(offset)
+		.filter((line) => {
+			const label = BODY_LINE.exec(line)?.groups;
+			return (
+				!label ||
+				!values.has(label.value) ||
+				![
+					BODY_ORIGIN_KEY,
+					BODY_PROCESS_KEY,
+					BODY_ROAST_KEY,
+					BODY_VARIETY_KEY,
+					BODY_REGION_KEY,
+					BODY_ELEVATION_KEY,
+					BODY_PRODUCER_KEY,
+				].some((key) => key.test(label.key.trim()))
+			);
+		})
+		.join(" ");
+};
+
 /**
  * The roaster's published copy for one shop item (§14.4), from whatever the
  * platform exposes: Shopify's body_html, tags and product_type; a WooCommerce
@@ -1848,15 +1952,9 @@ export interface LotCopyInput {
  */
 export const buildLotCopy = (input: LotCopyInput): LotCopy => {
 	const tags = parseTags(input.tags);
-	// The block-structured text drives the notes regex (blocks end clause
-	// captures); the stored description is the same copy flattened to one
-	// line.
+	// Read the entire structured block before separating the narrative.
 	const blockText =
 		typeof input.bodyHtml === "string" ? stripHtml(input.bodyHtml) : "";
-	const description = capAtWord(
-		blockText.replaceAll("\n", " "),
-		DESCRIPTION_MAX_LENGTH
-	);
 	const roasterNotes = extractRoasterNotes(blockText, tags);
 	const copy: LotCopy = parseLotAttributes({
 		blockText,
@@ -1864,6 +1962,10 @@ export const buildLotCopy = (input: LotCopyInput): LotCopy => {
 		title: input.title,
 		vendor: input.vendor,
 	});
+	const description = capAtWord(
+		narrative(blockText, copy),
+		DESCRIPTION_MAX_LENGTH
+	);
 	if (description !== null) {
 		copy.description = description;
 	}
@@ -2098,10 +2200,43 @@ const noteCandidates = (
 			propose(note);
 		}
 	}
+	// A tasting sentence can be buried in a paragraph too long to be a
+	// Choice line. Keep modifiers like "cooked" in "cooked pear".
+	for (const line of pageText.split("\n")) {
+		const clause = matchClause(line);
+		if (clause) {
+			for (const note of splitNotes(clause)) {
+				propose(note.replace(/^(?:lovely|delicate|subtle|distinct)\s+/iu, ""));
+			}
+		}
+	}
 	for (const term of scanFlavorTerms(pageText)) {
 		propose(term);
 	}
 	return candidates;
+};
+
+// Keep both "apple" and "green apple" when the roaster lists them
+// separately. A vocabulary hit inside a longer accepted note adds nothing.
+const TEXTURE_ONLY =
+	/^(?:round|silky|smooth|creamy|full[ -]bodied|balanced|rich|juicy|crushable|easy drinking|full body|acidity)$/iu;
+
+export const distinctNotes = <T extends { note: string }>(
+	passed: T[],
+	lines: string[]
+): T[] => {
+	const listed = new Set(lines.flatMap(cutNotes).map(normalizeText));
+	const keys = passed.map(({ note }) => normalizeText(note));
+	return passed.filter(({ note }, index) => {
+		if (TEXTURE_ONLY.test(note)) {
+			return false;
+		}
+		const key = keys[index];
+		return (
+			listed.has(key) ||
+			!keys.some((other) => other !== key && ` ${other} `.includes(` ${key} `))
+		);
+	});
 };
 
 /**
@@ -2162,7 +2297,7 @@ export const verifyPageFacts = (picks: PageFacts): PageFacts => {
 		verifiedRegion !== null &&
 		!CANONICAL_COUNTRY.has(verifiedRegion.toLowerCase())
 	) {
-		facts.region = verifiedRegion;
+		Object.assign(facts, pageLocation(verifiedRegion));
 	}
 	const verifiedElevation =
 		picks.elevation === undefined ? null : verifyElevation(picks.elevation);

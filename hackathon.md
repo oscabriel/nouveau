@@ -2,18 +2,18 @@
 
 - **Project:** nouveau
 - **Event:** Convex All Gas Hackathon
-- **What it does:** A live index of new beans from specialty coffee roasters that emails you when new lots drop and lets you log what you drink, save what to try, and ask "Find my next bag" in plain words for in-stock picks based on your preferences.
+- **What it does:** A live index of new beans from specialty coffee roasters that emails you when new lots drop and lets you log what you drink, save what to try, and ask "Find my next bag" in plain words for in-stock picks based on your preferences; the site also registers WebMCP tools so your own browser assistant can search, read and save with you.
 - **Demo:** https://youtu.be/zNkfCaUcyO4
-- **Live app:** https://artful-chameleon-402.convex.site (https://nouveau.coffee)
+- **Live app:** https://artful-chameleon-402.convex.site
 - **Repo:** https://github.com/oscabriel/nouveau
 - **Frontend:** Convex static hosting
-- **Convex deployment:** https://artful-chameleon-402.convex.cloud (https://api.nouveau.coffee)
+- **Convex deployment:** https://artful-chameleon-402.convex.cloud
 - **Components:** @agentmail/convex, @convex-dev/agent, @convex-dev/aggregate, @convex-dev/auth (core + Google OAuth), @convex-dev/rate-limiter, @convex-dev/static-hosting, @convex-dev/workpool, @firecrawl/firecrawl-convex
 - **Convex features:** schema, indexes, queries, mutations, actions, crons, scheduled functions, file storage, realtime queries, HTTP actions, workpool, full-text search
 - **Auth:** Convex Auth v2, Google OAuth
 - **AI models:** OpenAI `gpt-5.6-luna` (Responses API, tool loop on @convex-dev/agent) for "Find my next bag"; TypeSafe `jev-1.13.0` picks and verifies spans in the page reader
 - **Started:** 2026-08-29T18:06:09Z
-- **Last updated:** 2026-09-22T05:52:08Z
+- **Last updated:** 2026-09-22T13:43:14Z
 
 ## Log
 
@@ -188,3 +188,7 @@ Web review pass, then the first prod deploy since batch 7. Sign out fires again 
 ### 2026-09-22 - 5a4ac58
 
 Polish after the deploy, each change shipped to prod. `og.png` landed in `public/`, where the share card had pointed since batch 3, and the share description reads "cup of coffee". Title controls keep their 44px box out of the row's height so the lede stays put. The branch glow blends soft-light at 0.3 alpha with a long falloff, a sheen instead of a white disc, and the V ignores the pointer so the glow follows the cursor across the letter. The README's How it works is shorter and now says how a roaster's crawl mode is picked at submission and what Jev answers per page; `/about` matches what watching does, names Check now, and describes the shared reply inbox.
+
+### 2026-09-22 - deb4a7a
+
+Site tools (WebMCP), three commits. The web app registers seven tools on `document.modelContext` so a browser agent can use Nouveau alongside the person: `get_context`, `find_available_lots`, `get_lot` and `list_saved_lots` read; `save_lot`, `unsave_lot` and `open_page` write to the private try list or change the visible page, and nothing else. Lots are addressed by roaster slug and lot handle, never by id, no tool takes or returns a user id, and the page's own signed-in Convex client makes every call, so `requireUserId` still decides who is writing. `find_available_lots` runs over a new public `catalogSearch.findAvailable` query that wraps the same bounded, stock-checked candidate selection as the next-bag loop, without a model or a run document. Every handler honours the client's AbortSignal (a cancelled call stops before its next step and never starts a write; a write already sent completes and says so) and returns a failure envelope instead of throwing. A Chromium harness (`scripts/webmcp-harness.ts`) lists and calls the tools over the DevTools protocol; the contract test holds names, descriptions and results inside Chrome's published budgets. Deployed to prod, and the ChatGPT desktop app's built-in browser discovered all seven on nouveau.coffee (4 read, 3 write) and ran the search, save, open, unsave and unknown-lot flows signed in. Convex features: queries, mutations (`packages/backend/convex/catalogSearch.ts`, `savedCoffees.ts`; `apps/web/src/lib/site-tools.ts`, `components/site-tools.tsx`).
