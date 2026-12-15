@@ -58,6 +58,7 @@ export default defineSchema({
 		// Set when a crawl is scheduled, cleared by finalizeCrawl. Refuses a
 		// double start and gives the status chip its "checking" state (#34).
 		runningSince: v.optional(v.number()),
+		sampled: v.optional(v.boolean()),
 	})
 		.index("by_roaster_id", ["roasterId"])
 		.index("by_next_crawl_due_at", ["nextCrawlDueAt"])

@@ -1,9 +1,10 @@
 /// <reference types="vite/client" />
+import { register as registerAggregate } from "@convex-dev/aggregate/test";
 import { register as registerFirecrawl } from "@firecrawl/firecrawl-convex/test";
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { PRODUCT_PAGES_FULL_INTERVAL_MS } from "./constants";
 import { eligibleVariant } from "./recommendationCatalog";
@@ -28,6 +29,7 @@ const setup = async (
 ): Promise<Fixture> => {
 	const t = convexTest(schema, modules);
 	registerFirecrawl(t);
+	registerAggregate(t);
 	const ids = await t.run(async (ctx) => {
 		const roaster = await ctx.db.insert("roasters", {
 			city: "Madison",
@@ -176,6 +178,20 @@ describe("woocommerce mode", () => {
 		return fetchMock;
 	};
 
+	test("the demo reads just the first WooCommerce page and expands its sizes", async () => {
+		vi.stubEnv("DEMO_PRESENTER", "demo@example.com");
+		const fx = await setup("woocommerce");
+		const fetchMock = stubShop({ pageTwoFails: true });
+		await crawl(fx);
+		expect(fetchMock.mock.calls.some(([url]) => url.includes("&page=2"))).toBe(
+			false
+		);
+		const { products, source, variants } = await readAll(fx);
+		expect(products).toHaveLength(2);
+		expect(variants).toHaveLength(3);
+		expect(source).toMatchObject({ health: "watching", sampled: true });
+	});
+
 	test("reads the Store API, expands priced sizes, confirms the market from the currency", async () => {
 		const fx = await setup("woocommerce");
 		stubShop();
@@ -291,6 +307,29 @@ describe("product_pages mode", () => {
 				"Merch"
 			),
 		},
+	});
+
+	test("the demo reads the first 30 product pages of an oversized grid", async () => {
+		vi.stubEnv("DEMO_PRESENTER", "demo@example.com");
+		const fx = await setup("product_pages");
+		const links = Array.from(
+			{ length: 31 },
+			(_, i) => `${SHOP}/products/coffee-${i}`
+		);
+		const pages = Object.fromEntries(
+			links.map((link, i) => [
+				link,
+				firecrawlProduct(`Ethiopia ${i}`, [
+					{ inStock: true, price: 20, size: "250g" },
+				]),
+			])
+		);
+		const { scrapes } = stubFirecrawl({ links, pages, changeStatus: "new" });
+		await crawl(fx);
+		expect(scrapes).toEqual([COLLECTION, ...links.slice(0, 30)]);
+		const { products, source } = await readAll(fx);
+		expect(products).toHaveLength(30);
+		expect(source).toMatchObject({ health: "watching", sampled: true });
 	});
 
 	test("baseline: reads the grid's product pages, keeps lots, purges non-lots, fires nothing", async () => {
@@ -532,16 +571,78 @@ describe("demo feed budget", () => {
 			expect(await ctx.db.system.query("_storage").first()).toBeNull();
 		});
 	});
-	test("a feed beyond the cap fails before upserting partial inventory", async () => {
+	test.each([30, 31, 250])(
+		"a Shopify feed of %i lots keeps the first 30 without fetching a second page",
+		async (count) => {
+			vi.stubEnv("DEMO_PRESENTER", "demo@example.com");
+			const fx = await setup("products_json");
+			const fetchMock = vi.fn((_url: string) => json(demoFeed(count)));
+			vi.stubGlobal("fetch", fetchMock);
+			await crawl(fx);
+			const { source, products, roaster } = await readAll(fx);
+			expect(
+				fetchMock.mock.calls.some(([url]) => url.includes("&page=2"))
+			).toBe(false);
+			expect(source?.health).toBe("watching");
+			expect(roaster).toMatchObject({ status: "active", lotCount: 30 });
+			expect(products).toHaveLength(30);
+			expect(
+				products.every((product) => Number(product.externalId) <= 30)
+			).toBe(true);
+			const summary = await fx.t.query(api.roasters.getBySlug, {
+				slug: "example",
+			});
+			expect(summary?.status.sampled).toBe(count > 30 ? true : undefined);
+		}
+	);
+	test("a large grind menu keeps every coffee and an available option for each weight", async () => {
 		vi.stubEnv("DEMO_PRESENTER", "demo@example.com");
 		const fx = await setup("products_json");
+		const feed = demoFeed(19);
+		for (const product of feed.products) {
+			product.variants = Array.from({ length: 24 }, (_, i) => ({
+				available: i >= 6,
+				grams: [340, 907, 2268][Math.floor(i / 8)],
+				id: product.id * 100 + i,
+				price: "25.00",
+				title: `Option ${i}`,
+			}));
+		}
 		vi.stubGlobal(
 			"fetch",
-			vi.fn(() => json(demoFeed(31)))
+			vi.fn(() => json(feed))
 		);
 		await crawl(fx);
-		const { source, products } = await readAll(fx);
-		expect(source?.health).toBe("crawl_failed");
-		expect(products).toHaveLength(0);
+		const { products, source, variants } = await readAll(fx);
+		expect(products).toHaveLength(19);
+		expect(source).toMatchObject({ health: "watching", sampled: true });
+		expect(variants.length).toBeLessThanOrEqual(120);
+		expect(variants.every((v) => v.available)).toBe(true);
+		for (const product of products) {
+			expect(product.weightOptions).toEqual([340, 907, 2268]);
+		}
+	});
+	test("a lot outside the sample has unknown availability and no archive strikes", async () => {
+		vi.stubEnv("DEMO_PRESENTER", "demo@example.com");
+		const fx = await setup("products_json");
+		const feed = demoFeed(31);
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(() => json(feed))
+		);
+		await crawl(fx);
+		feed.products.reverse();
+		vi.setSystemTime(T0 + 60_000);
+		await crawl(fx);
+		const { products } = await readAll(fx);
+		const first = products.find((product) => product.externalId === "1");
+		expect(first).toMatchObject({ status: "current", missedCrawls: 0 });
+		expect(first?.anyAvailable).toBeUndefined();
+		expect(products.filter((product) => product.anyAvailable)).toHaveLength(30);
+		const detail = await fx.t.query(api.lots.get, {
+			lot: "ethiopia-0",
+			roaster: "example",
+		});
+		expect(detail?.lot).toMatchObject({ available: null, variants: [] });
 	});
 });

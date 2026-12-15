@@ -1,17 +1,19 @@
 # Nouveau
 
-[Nouveau](https://nouveau.coffee) tracks coffee releases, restocks and price drops at Blossom, Coava, East Pole, Heart, La Colombe and Madcap. Anyone can browse the catalog, tasting logs and pipeline traces. Only the admin can sign in with Google, refresh inventory, save coffees, log tastings or run the recommendation agent. Saved coffees are private.
+[Nouveau](https://nouveau.coffee) tracks coffee releases, restocks and price drops. The demo starts with Blossom, Coava, East Pole, Heart, La Colombe and Madcap. Anyone can browse the catalog, tasting logs and pipeline traces. Only the admin can sign in with Google, refresh inventory, save coffees, log tastings or run the recommendation agent. Saved coffees are private.
 
 The [read-only archive](https://artful-chameleon-402.convex.site) keeps the historical catalog from the Convex All Gas Hackathon. The [build log](hackathon.md) describes the original application.
 
 ## On-demand demo
 
-1. Sign in with the Google account configured for the demo. For a faster presentation, press **Refresh catalog** ahead of time and wait for all six shops to finish. Recommendations require verified US dollar prices from the past hour. If no shop qualifies, submitting or retrying a shortlist requests a catalog refresh and waits up to a minute for inventory before calling OpenAI. This uses the same daily shop budget as a manual refresh.
+1. Sign in with the Google account configured for the demo. For a faster presentation, press **Refresh catalog** ahead of time and wait for the shops to finish. Recommendations require verified US dollar prices from the past hour. If no shop qualifies, submitting or retrying a shortlist requests a catalog refresh and waits up to a minute for inventory before calling OpenAI. This uses the same daily shop budget as a manual refresh.
 2. Open a lot and compare the roaster's notes with its bag sizes and prices. The landing table shows up to three in-stock lots per shop. The first crawl sets a baseline, so Drops can be empty.
 3. Open [Pipeline](https://nouveau.coffee/nerd-stuff), select a roaster and start a run. Each run reads up to three product pages. Select a row to inspect the evidence and Jev's answers.
 4. Try **Find my next bag** with "I like dark chocolate. Recommend one bag under $30 and at least 250 grams. Decaf is fine." Leave **Include my logs** off unless you want to share recent tasting logs with OpenAI. If OpenAI rejects authentication, replace `OPENAI_API_KEY` on the demo deployment. The workbench and recommendations use external provider accounts. Their quotas and charges are separate from Convex.
 
-A full refresh checks six shops. The admin has 24 shop checks per day across the refresh button and individual checks. A full refresh skips shops checked in the past ten minutes. The demo rejects incomplete or oversized feeds before writing any products. The limits per shop are one Shopify page, 30 lots and 120 variants. The demo skips raw captures, background enrichment, shadow classification, automatic page reads, submissions and email. No cron runs in this checkout.
+Under **Roasters**, choose [Add a roaster](https://nouveau.coffee/roasters/submit) and enter a US shop's coffee page, name, city and state. The first successful check lists the shop publicly and adds it to the admin's watches. Retry failed reads under **Your submissions**. The admin can submit three shops per day and have five pending or active submissions at a time.
+
+Submissions, retries, individual checks and catalog refreshes share a daily budget of 24 shop checks. A full refresh skips shops checked in the past ten minutes and submissions awaiting their first successful read. The demo reads the first Shopify or WooCommerce feed page and keeps the first 30 distinct coffees per check. If those coffees have more than 120 variants, each gets an equal allowance, with available sizes first. The roaster page flags sampled catalogs. Lots outside a sample have unknown stock and accrue no archive strikes. Shops without a supported feed can use Firecrawl credits for the collection and up to 30 product pages per check. Recommendation refreshes skip those shops. The demo skips raw captures, background enrichment, shadow classification, automatic page reads and email. No cron runs in this checkout.
 
 Cloudflare serves `nouveau.coffee` from the `nouveau` Worker. Its backend is the Convex development deployment `cool-giraffe-632`. Changes pushed by `convex dev` on that deployment affect the live site.
 

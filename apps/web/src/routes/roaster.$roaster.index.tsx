@@ -109,6 +109,12 @@ const RoasterComponent = () => {
 				)}
 			</div>
 
+			{DEMO && roaster.status.sampled && (
+				<p className="text-muted-foreground mt-2 text-sm">
+					This demo shows a sample of the shop. Each check covers up to 30
+					coffees and a selection of sizes and grinds.
+				</p>
+			)}
 			<div className="mt-12 md:mt-16">
 				<Lots roasterId={roaster.id} slug={roaster.slug} />
 			</div>

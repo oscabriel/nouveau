@@ -90,7 +90,7 @@ const Directory = ({
 		return (
 			<EmptyLine>
 				No roaster matches that.
-				{!READ_ONLY && !DEMO && (
+				{!READ_ONLY && (!DEMO || canWatch) && (
 					<>
 						{" "}
 						<Link className="text-foreground underline" to="/roasters/submit">
@@ -153,7 +153,7 @@ const directoryIntro = () => {
 		return "The specialty roasters captured in the Nouveau archive.";
 	}
 	return DEMO
-		? "The admin can refresh these catalogs on request."
+		? "The admin can add roasters and refresh their catalogs on request."
 		: "The specialty roasters we're watching around the clock.";
 };
 
@@ -189,7 +189,7 @@ const RoastersComponent = () => {
 						Your watches
 					</Link>
 				)}
-				{!READ_ONLY && !DEMO && (
+				{!READ_ONLY && (!DEMO || canWatch) && (
 					<Link className={navLinkClass} to="/roasters/submit">
 						Add a roaster
 					</Link>

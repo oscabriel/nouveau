@@ -13,6 +13,7 @@ import { hydrateAll, logCardValidator } from "./logs";
 import { isThin, mergedFacts, variantGrind } from "./lotFacts";
 import { lotAvailability, lotAvailabilityValidator } from "./lotStock";
 import { lotShopUrl, variantShopUrl } from "./lotUrl";
+import { isDemo } from "./readOnly";
 
 const factsValidator = v.object({
 	elevation: v.union(v.string(), v.null()),
@@ -87,7 +88,14 @@ const lotVariantRows = async (
 		.query("productVariants")
 		.withIndex("by_product_id", (q) => q.eq("productId", lot._id))
 		.take(LOT_PAGE_VARIANTS_LIMIT);
-	const rows = variants.map((variant) => {
+	const current = isDemo()
+		? variants.filter(
+				(variant) =>
+					lot.anyAvailable !== undefined &&
+					variant.observedAt === lot.lastSeenAt
+			)
+		: variants;
+	const rows = current.map((variant) => {
 		const grind = variantGrind(variant.name);
 		return {
 			available: variant.available,

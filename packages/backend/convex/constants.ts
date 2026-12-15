@@ -156,6 +156,8 @@ export const HOME_SAVED_COFFEES_LIMIT = 5;
 export const MAX_SUBMISSIONS_PER_DAY = 3;
 export const SUBMISSION_DAY_MS = 24 * 60 * 60_000;
 export const MAX_ACTIVE_SUBMISSIONS_PER_USER = 5;
+export const DEMO_SHOP_LIMIT =
+	DEMO_DOMAINS.size + MAX_ACTIVE_SUBMISSIONS_PER_USER;
 // Retries of a failed baseline: a few in a row, then a wait.
 export const SUBMISSION_RETRY_RATE = 3;
 export const SUBMISSION_RETRY_PERIOD_MS = 10 * 60_000;

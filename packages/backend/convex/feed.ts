@@ -8,7 +8,7 @@ import type { QueryCtx } from "./_generated/server";
 import { query } from "./_generated/server";
 import {
 	ALERT_WORTHY_TYPES,
-	DEMO_DOMAINS,
+	DEMO_SHOP_LIMIT,
 	MAX_WATCHES_PER_USER,
 } from "./constants";
 import { crawlStatusValidator, getCrawlStatus } from "./health";
@@ -253,7 +253,7 @@ export const demoCatalog = query({
 		const roasters = await ctx.db
 			.query("roasters")
 			.withIndex("by_status_and_state", (q) => q.eq("status", "active"))
-			.take(DEMO_DOMAINS.size);
+			.take(DEMO_SHOP_LIMIT);
 		const shops = await Promise.all(
 			roasters.map(async (roaster) => {
 				const lots = await sampleAvailableLots(ctx, roaster._id);

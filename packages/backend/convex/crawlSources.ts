@@ -733,6 +733,8 @@ export const finalizeCrawl = internalMutation({
 		// (the shop answered) but the catalog is left exactly as it was: no
 		// archive strikes, no purge, no lastFullCrawlAt.
 		catalogUnchanged: v.optional(v.boolean()),
+		partialListing: v.optional(v.boolean()),
+		sampled: v.optional(v.boolean()),
 		crawlSourceId: v.id("crawlSources"),
 		errorMessage: v.optional(v.string()),
 		fetchedAt: v.number(),
@@ -832,6 +834,17 @@ export const finalizeCrawl = internalMutation({
 						!(fetchedIds.has(doc.externalId) || rejectedIds.has(doc.externalId))
 				)
 				.map(async (doc) => {
+					// Falling outside a sample tells us nothing about stock.
+					if (args.partialListing) {
+						if (doc.anyAvailable !== undefined) {
+							await ctx.db.patch(doc._id, {
+								anyAvailable: undefined,
+								minPriceCents: undefined,
+								weightOptions: undefined,
+							});
+						}
+						return;
+					}
 					const missed = (doc.missedCrawls ?? 0) + 1;
 					if (missed >= ARCHIVE_STRIKES) {
 						await ctx.db.patch(doc._id, { status: "archived" });
@@ -864,6 +877,7 @@ export const finalizeCrawl = internalMutation({
 			// A success ends the error story; the timestamp stays as history.
 			lastErrorMessage: undefined,
 			lastFullCrawlAt: now,
+			sampled: args.sampled || undefined,
 			lastSuccessAt: now,
 			market: args.market,
 			nextCrawlDueAt: now + cadenceMs,

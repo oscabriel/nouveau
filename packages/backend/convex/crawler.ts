@@ -63,6 +63,8 @@ const MAX_RAW_BODY_BYTES = 512 * 1024;
 // One product page scrape; Firecrawl's own default is longer than a crawl
 // should wait for a single lot.
 const SCRAPE_TIMEOUT_MS = 30_000;
+const DEMO_MAX_LOTS = 30;
+const DEMO_MAX_VARIANTS = 120;
 
 type ShopMarket = Infer<typeof shopMarketValidator>;
 
@@ -72,6 +74,7 @@ interface RawCapture {
 }
 
 interface CommitInput {
+	partialListing?: boolean;
 	crawlSourceId: Id<"crawlSources">;
 	fetchedAt: number;
 	// Baseline = first successful crawl: populates the catalog and fires no
@@ -91,6 +94,34 @@ interface CommitInput {
 	shadowCandidates?: ShadowCandidate[];
 }
 
+// A size can have many grinds. Keep a purchasable option at each weight
+// before using the remaining space for more grinds.
+const sampleVariants = (
+	product: ExtractedProduct,
+	limit: number
+): ExtractedProduct => {
+	if (product.variants.length <= limit) {
+		return product;
+	}
+	// oxlint-disable-next-line unicorn/no-array-sort -- ES2021 backend, sorting a copy
+	const ranked = [...product.variants].sort(
+		(a, b) =>
+			Number(b.available) - Number(a.available) || a.priceCents - b.priceCents
+	);
+	const weights = new Set<number | undefined>();
+	const sizes: ExtractedProduct["variants"] = [];
+	const extras: ExtractedProduct["variants"] = [];
+	for (const variant of ranked) {
+		if (weights.has(variant.grams)) {
+			extras.push(variant);
+		} else {
+			weights.add(variant.grams);
+			sizes.push(variant);
+		}
+	}
+	return { ...product, variants: [...sizes, ...extras].slice(0, limit) };
+};
+
 /**
  * Commit an extracted catalog in COMMIT_BATCH_PRODUCTS-sized transactions,
  * then finalize (archive rule, health, next due). A batch that fails ends
@@ -101,7 +132,20 @@ const commitCatalog = async (
 	ctx: ActionCtx,
 	input: CommitInput
 ): Promise<void> => {
-	const { crawlSourceId, fetchedAt, products, rawCapture } = input;
+	const { crawlSourceId, fetchedAt, rawCapture } = input;
+	const demo = isDemo();
+	const lots = demo ? input.products.slice(0, DEMO_MAX_LOTS) : input.products;
+	const partialListing =
+		input.partialListing === true || lots.length < input.products.length;
+	const trimVariants =
+		demo &&
+		lots.reduce((count, product) => count + product.variants.length, 0) >
+			DEMO_MAX_VARIANTS;
+	const products = trimVariants
+		? lots.map((product) =>
+				sampleVariants(product, Math.floor(DEMO_MAX_VARIANTS / lots.length))
+			)
+		: lots;
 	const capture = rawCapture === undefined ? {} : { rawCapture };
 	const rejected =
 		input.rejectedExternalIds === undefined
@@ -138,6 +182,8 @@ const commitCatalog = async (
 		crawlSourceId,
 		fetchedAt,
 		fetchedExternalIds: products.map((product) => product.externalId),
+		partialListing,
+		sampled: partialListing || trimVariants,
 		market: input.market,
 		success: true,
 		...capture,
@@ -313,16 +359,6 @@ const parsePage = (text: string): ProductsJsonPage | null => {
 	}
 };
 
-const exceedsDemoBudget = (page: ProductsJsonPage | null): boolean =>
-	isDemo() &&
-	page !== null &&
-	(page.feedCount >= PRODUCTS_JSON_PAGE_SIZE ||
-		page.products.length > 30 ||
-		page.products.reduce(
-			(count, product) => count + product.variants.length,
-			0
-		) > 120);
-
 /**
  * products_json mode: plain fetch first (ADR-0001 primary), Firecrawl scrape
  * as fallback for bot-protected feeds. Shopify caps the feed at 250 items per
@@ -356,15 +392,6 @@ const crawlProductsJson = async (
 	let firstPage = bodyText === null ? null : parsePage(bodyText);
 	let viaFirecrawl = false;
 	let fallbackText: string | null = null;
-	// Never truncate a feed and mistake omitted lots for missing inventory.
-	if (exceedsDemoBudget(firstPage)) {
-		await failCrawl(ctx, {
-			crawlSourceId: input.crawlSourceId,
-			errorMessage: "Shop exceeds demo catalog limits.",
-			fetchedAt,
-		});
-		return;
-	}
 	if (!isDemo() && (firstPage === null || firstPage.products.length === 0)) {
 		fallbackText = await scrapePageText(ctx, firstUrl);
 		const parsed = fallbackText === null ? null : parsePage(fallbackText);
@@ -374,20 +401,30 @@ const crawlProductsJson = async (
 		}
 	}
 
+	let partialListing = false;
 	let products: ExtractedProduct[] | null = null;
 	let rejectedExternalIds: string[] = [];
 	let shadowCandidates: ShadowCandidate[] = [];
 	let pageError: string | null = null;
 	if (firstPage !== null && firstPage.products.length > 0) {
-		// Whichever fetcher worked for page 1 also fetches the later pages.
-		const walked = await walkFeedPages({
-			fetchPage: (url) =>
-				viaFirecrawl ? scrapePageText(ctx, url) : fetchPageText(url),
-			firstPage,
-			websiteUrl,
-		});
-		({ pageError, rejectedExternalIds, shadowCandidates } = walked);
-		products = pageError === null ? walked.products : null;
+		if (isDemo()) {
+			products = [
+				...new Map(
+					firstPage.products.map((product) => [product.externalId, product])
+				).values(),
+			];
+			({ rejectedExternalIds } = firstPage);
+			partialListing = firstPage.feedCount >= PRODUCTS_JSON_PAGE_SIZE;
+		} else {
+			const walked = await walkFeedPages({
+				fetchPage: (url) =>
+					viaFirecrawl ? scrapePageText(ctx, url) : fetchPageText(url),
+				firstPage,
+				websiteUrl,
+			});
+			({ pageError, rejectedExternalIds, shadowCandidates } = walked);
+			products = pageError === null ? walked.products : null;
+		}
 	}
 
 	const rawCapture = await captureBody(ctx, {
@@ -414,6 +451,7 @@ const crawlProductsJson = async (
 		fetchedAt,
 		isBaseline: input.isBaseline,
 		market,
+		partialListing,
 		products,
 		rejectedExternalIds,
 		...(rawCapture === undefined ? {} : { rawCapture }),
@@ -490,7 +528,7 @@ const crawlWooCommerce = async (
 	};
 	if (first !== null) {
 		absorb(first);
-		const lastPage = Math.min(totalPages, MAX_WOO_PAGES);
+		const lastPage = isDemo() ? 1 : Math.min(totalPages, MAX_WOO_PAGES);
 		for (let page = 2; page <= lastPage; page += 1) {
 			// Sequential by design: one shop, one listing, in order.
 			// eslint-disable-next-line no-await-in-loop
@@ -534,7 +572,12 @@ const crawlWooCommerce = async (
 
 	// Sizes with their own prices replace the listing's single variant. A
 	// variation fetch that fails leaves the listing variant in place.
-	const expansions = variationParents.slice(0, MAX_WOO_VARIATION_FETCHES);
+	const selected = isDemo()
+		? new Set([...products.keys()].slice(0, DEMO_MAX_LOTS))
+		: null;
+	const expansions = variationParents
+		.filter((parent) => !selected || selected.has(parent.externalId))
+		.slice(0, MAX_WOO_VARIATION_FETCHES);
 	if (variationParents.length > expansions.length) {
 		console.warn(
 			`${input.websiteUrl}: ${variationParents.length} variable products, expanding ${expansions.length}`
@@ -569,6 +612,7 @@ const crawlWooCommerce = async (
 		fetchedAt,
 		isBaseline: input.isBaseline,
 		market: marketFromCurrencies([...currencies], input.websiteUrl, fetchedAt),
+		partialListing: isDemo() && totalPages > 1,
 		products: [...products.values()],
 		rejectedExternalIds: [...rejected],
 		...(rawCapture === undefined ? {} : { rawCapture }),
@@ -714,12 +758,8 @@ const crawlProductPages = async (
 	if (urls.length === 0) {
 		urls = await productUrlsFromSitemap(input.websiteUrl);
 	}
-	if (urls.length > MAX_PRODUCT_PAGES) {
-		console.warn(
-			`${input.websiteUrl}: ${urls.length} product pages, reading ${MAX_PRODUCT_PAGES}`
-		);
-		urls = urls.slice(0, MAX_PRODUCT_PAGES);
-	}
+	const partialListing = isDemo() && urls.length > DEMO_MAX_LOTS;
+	urls = urls.slice(0, isDemo() ? DEMO_MAX_LOTS : MAX_PRODUCT_PAGES);
 	if (urls.length === 0) {
 		await failCrawl(ctx, {
 			crawlSourceId: input.crawlSourceId,
@@ -769,6 +809,14 @@ const crawlProductPages = async (
 		});
 		return;
 	}
+	if (isDemo() && unreadable > 0) {
+		await failCrawl(ctx, {
+			crawlSourceId: input.crawlSourceId,
+			fetchedAt,
+			errorMessage: "Incomplete product catalog.",
+		});
+		return;
+	}
 	if (unreadable > 0) {
 		console.warn(
 			`${input.websiteUrl}: ${unreadable} of ${urls.length} product pages had no product data`
@@ -780,6 +828,7 @@ const crawlProductPages = async (
 		isBaseline: input.isBaseline,
 		market: marketFromCurrencies([...currencies], input.websiteUrl, fetchedAt),
 		products,
+		partialListing,
 		rejectedExternalIds: rejected,
 		// Page mode is not shadowed (module docstring): its default-rejection
 		// tail becomes lots, so it needs the other question.

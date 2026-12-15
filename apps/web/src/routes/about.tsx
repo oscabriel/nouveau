@@ -86,14 +86,14 @@ const Plate = () => (
 );
 
 const liveIntro = DEMO
-	? "Nouveau checks six specialty coffee shops on request. Anyone can browse the catalog. Only the admin can sign in and make changes."
+	? "Nouveau checks specialty coffee shops on request. Anyone can browse the catalog. Only the admin can sign in and make changes."
 	: "Nouveau is a live index of specialty coffee and a place to remember what you tried. The catalog updates around the clock from the roasters' own shops. Buying happens at the roaster: Nouveau links out and is not a store.";
 
 const demoSections = [
 	{
 		title: "Catalog",
 		how: [
-			"Open Roasters to browse each shop. The admin can refresh all six catalogs or check a single roaster. The first check sets a baseline. Later checks record new lots, restocks and price drops. Email is off.",
+			"Open Roasters to browse each shop. The admin can add a roaster, refresh the catalog or check a single shop. The first check sets a baseline. Later checks record new lots, restocks and price drops. Email is off.",
 		],
 	},
 	{

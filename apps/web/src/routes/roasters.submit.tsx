@@ -19,8 +19,9 @@ import {
 
 type Submission = (typeof api.submissions.mine._returnType)[number];
 
-const LEDE =
-	"Paste a US roaster's shop. We work out how to read it, load their current coffees, and start watching. You'll be watching it too as soon as the first read lands.";
+const LEDE = DEMO
+	? "Paste a US roaster's coffee page. The demo checks up to 30 coffees and samples sizes and grinds for larger catalogs. After the first successful check, the shop appears in the public catalog and on your watchlist. Refresh it on request. Shops without a supported feed use Firecrawl credits."
+	: "Paste a US roaster's shop. We work out how to read it, load their current coffees, and start watching. You'll be watching it too as soon as the first read lands.";
 
 /** The one line a submission row needs beyond the chip. */
 const submissionLine = (submission: Submission): string | null => {
@@ -312,7 +313,7 @@ const SubmitComponent = () => {
 	const mine = useQuery(api.submissions.mine, signedIn ? {} : "skip");
 
 	let body: React.ReactNode;
-	if (READ_ONLY || DEMO) {
+	if (READ_ONLY) {
 		body = (
 			<p className="text-muted-foreground mt-10 max-w-prose text-sm md:text-[15px]">
 				Adding new roasters is paused.{" "}
@@ -348,8 +349,9 @@ const SubmitComponent = () => {
 	} else {
 		body = (
 			<SignInPrompt className="mt-10">
-				Sign in to add a roaster we don&apos;t watch yet. Paste the page that
-				lists their coffees; we read the shop and start watching it for you.
+				{DEMO
+					? "Sign in with the admin Google account to add a roaster."
+					: "Sign in to add a roaster we don't watch yet. Paste the page that lists their coffees. We read the shop and start watching it for you."}
 			</SignInPrompt>
 		);
 	}

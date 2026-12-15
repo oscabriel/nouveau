@@ -3,7 +3,7 @@
 // parts are who asks and how often.
 
 import { DAY, RateLimiter } from "@convex-dev/rate-limiter";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 
 import { components } from "./_generated/api";
 import type { MutationCtx } from "./_generated/server";
@@ -39,6 +39,18 @@ const limiter = new RateLimiter(components.rateLimiter, {
 // A full refresh shares its daily allowance with individual checks.
 export const reserveDemoChecks = (ctx: MutationCtx, count: number) =>
 	limiter.limit(ctx, "demoChecks", { count });
+
+export const requireDemoChecks = async (ctx: MutationCtx, count: number) => {
+	if (!isDemo()) {
+		return;
+	}
+	const budget = await reserveDemoChecks(ctx, count);
+	if (!budget.ok) {
+		throw new ConvexError(
+			"The demo has reached its daily limit of 24 shop checks."
+		);
+	}
+};
 
 /**
  * Operator tool: start a crawl now, no quota. Refuses only a source whose

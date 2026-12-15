@@ -16,6 +16,7 @@ export const healthValidator = v.union(
 export const crawlStatusValidator = v.object({
 	// True while a crawl is in flight (#34): the chip says "checking".
 	checking: v.boolean(),
+	sampled: v.optional(v.boolean()),
 	health: healthValidator,
 	lastCheckedAt: v.union(v.number(), v.null()),
 	lastSuccessAt: v.union(v.number(), v.null()),
@@ -60,6 +61,7 @@ export const getCrawlStatus = async (
 	return {
 		checking: isCrawlRunning(source, Date.now()),
 		health: source.health,
+		...(source.sampled ? { sampled: true } : {}),
 		lastCheckedAt: source.lastCheckedAt ?? null,
 		lastSuccessAt: source.lastSuccessAt ?? null,
 	};

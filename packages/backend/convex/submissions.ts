@@ -15,6 +15,7 @@ import {
 	mutation,
 	query,
 } from "./_generated/server";
+import { requireDemoChecks } from "./checkNow";
 import {
 	DEFAULT_CADENCE_MINUTES,
 	MAX_ACTIVE_SUBMISSIONS_PER_USER,
@@ -27,7 +28,7 @@ import { probeAndStoreMode } from "./crawler";
 import { startCrawl } from "./crawlSources";
 import { crawlStatusValidator, getCrawlStatus, isCrawlRunning } from "./health";
 import { optionalUserId, requireUserId } from "./identity";
-import { assertWritable, isDemo } from "./readOnly";
+import { assertWritable } from "./readOnly";
 import { claimRoasterSlug, slugifyDomain } from "./slugs";
 import { sourceModeValidator } from "./sourceMode";
 import { ensureWatch } from "./watches";
@@ -127,9 +128,6 @@ export const submit = mutation({
 	},
 	handler: async (ctx, args) => {
 		assertWritable();
-		if (isDemo()) {
-			throw new ConvexError("The demo uses a fixed list of roasters.");
-		}
 		const userId = await requireUserId(ctx);
 		const shop = normalizeShopUrl(args.url);
 		const name = args.name.trim().slice(0, NAME_MAX);
@@ -144,9 +142,15 @@ export const submit = mutation({
 			.withIndex("by_domain", (q) => q.eq("domain", shop.domain))
 			.first();
 		if (existing !== null) {
-			if (existing.status === "active") {
-				await ensureWatch(ctx, userId, existing._id);
+			if (existing.status === "pending") {
+				throw new ConvexError(
+					"This shop is still waiting for its first successful check."
+				);
 			}
+			if (existing.status === "rejected") {
+				throw new ConvexError("This shop cannot be listed.");
+			}
+			await ensureWatch(ctx, userId, existing._id);
 			return { slug: existing.slug, status: "already" as const };
 		}
 
@@ -186,6 +190,7 @@ export const submit = mutation({
 			nextCrawlDueAt: now + DEFAULT_CADENCE_MINUTES * 60_000,
 			roasterId,
 		});
+		await requireDemoChecks(ctx, 1);
 		await ctx.scheduler.runAfter(0, internal.submissions.probeAndBaseline, {
 			crawlSourceId,
 		});
@@ -250,9 +255,6 @@ export const retry = mutation({
 	args: { roasterId: v.id("roasters") },
 	handler: async (ctx, args) => {
 		assertWritable();
-		if (isDemo()) {
-			throw new ConvexError("The demo uses a fixed list of roasters.");
-		}
 		const userId = await requireUserId(ctx);
 		const roaster = await ctx.db.get(args.roasterId);
 		if (
@@ -276,6 +278,7 @@ export const retry = mutation({
 		if (!quota.ok) {
 			return { retryAfter: quota.retryAfter, status: "limited" as const };
 		}
+		await requireDemoChecks(ctx, 1);
 		await ctx.scheduler.runAfter(0, internal.submissions.probeAndBaseline, {
 			crawlSourceId: source._id,
 		});

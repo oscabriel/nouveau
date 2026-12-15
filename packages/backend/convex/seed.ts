@@ -1,9 +1,13 @@
-import { ConvexError, v } from "convex/values";
+import { v } from "convex/values";
 
 import { internalMutation, mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
-import { reserveDemoChecks } from "./checkNow";
-import { DEFAULT_CADENCE_MINUTES, DEMO_DOMAINS } from "./constants";
+import { requireDemoChecks } from "./checkNow";
+import {
+	DEFAULT_CADENCE_MINUTES,
+	DEMO_DOMAINS,
+	DEMO_SHOP_LIMIT,
+} from "./constants";
 import { startCrawl } from "./crawlSources";
 import { isCrawlRunning } from "./health";
 import { requireUserId } from "./identity";
@@ -252,22 +256,29 @@ export const seedCuratedRoasters = internalMutation({
 	returns: v.object({ inserted: v.number(), skipped: v.number() }),
 });
 
-// An idle demo does no recurring work. Only refresh complete, curated Shopify feeds.
-export const refreshDemoCatalog = async (ctx: MutationCtx) => {
+// Only an explicit catalog refresh may spend Firecrawl credits on product pages.
+export const refreshDemoCatalog = async (
+	ctx: MutationCtx,
+	includeProductPages = false
+) => {
 	if (!isDemo()) {
 		throw new Error("Demo deployment required");
 	}
 	const now = Date.now();
-	const selected = await Promise.all(
-		demoRoasters.map(async (seed) => {
-			const roaster = await ctx.db
+	const groups = await Promise.all(
+		(["active", "pending"] as const).map((status) =>
+			ctx.db
 				.query("roasters")
-				.withIndex("by_slug", (q) => q.eq("slug", slugifyDomain(seed.domain)))
-				.unique();
+				.withIndex("by_status_and_state", (q) => q.eq("status", status))
+				.take(DEMO_SHOP_LIMIT)
+		)
+	);
+	const selected = await Promise.all(
+		groups.flat().map(async (roaster) => {
 			if (
-				!roaster ||
-				roaster.domain !== seed.domain ||
-				roaster.source !== "curated"
+				roaster.source === "curated"
+					? !DEMO_DOMAINS.has(roaster.domain)
+					: roaster.status !== "active"
 			) {
 				return null;
 			}
@@ -277,7 +288,8 @@ export const refreshDemoCatalog = async (ctx: MutationCtx) => {
 				.unique();
 			if (
 				!source ||
-				source.mode !== "products_json" ||
+				(roaster.source === "curated" && source.mode !== "products_json") ||
+				(!includeProductPages && source.mode === "product_pages") ||
 				isCrawlRunning(source, now) ||
 				(source.lastCheckedAt !== undefined &&
 					now - source.lastCheckedAt < 10 * 60_000)
@@ -291,12 +303,7 @@ export const refreshDemoCatalog = async (ctx: MutationCtx) => {
 	if (!sources.length) {
 		return 0;
 	}
-	const budget = await reserveDemoChecks(ctx, sources.length);
-	if (!budget.ok) {
-		throw new ConvexError(
-			"The demo has reached its daily limit of 24 shop checks."
-		);
-	}
+	await requireDemoChecks(ctx, sources.length);
 	await Promise.all(sources.map((source) => startCrawl(ctx, source, now)));
 	return sources.length;
 };
@@ -308,7 +315,7 @@ export const refreshDemo = internalMutation({
 			throw new Error("Demo deployment required");
 		}
 		await seedRoasters(ctx, demoRoasters);
-		return refreshDemoCatalog(ctx);
+		return refreshDemoCatalog(ctx, true);
 	},
 	returns: v.number(),
 });
@@ -318,7 +325,7 @@ export const refreshAsPresenter = mutation({
 	handler: async (ctx) => {
 		assertWritable();
 		await requireUserId(ctx);
-		return refreshDemoCatalog(ctx);
+		return refreshDemoCatalog(ctx, true);
 	},
 	returns: v.number(),
 });

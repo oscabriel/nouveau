@@ -5,7 +5,8 @@ import { register as registerFirecrawl } from "@firecrawl/firecrawl-convex/test"
 import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
+import { reserveDemoChecks } from "./checkNow";
 import {
 	DEFAULT_CADENCE_MINUTES,
 	MAX_ACTIVE_SUBMISSIONS_PER_USER,
@@ -372,5 +373,102 @@ describe("slug hygiene (ADR-0011)", () => {
 			"eastpole",
 			"eastpole-2",
 		]);
+	});
+});
+
+const setupAdmin = async () => {
+	vi.stubEnv("WRITES_ENABLED", "admin");
+	vi.stubEnv("DEMO_PRESENTER", "admin@example.com");
+	const fx = await setup();
+	await fx.t.run((ctx) =>
+		ctx.db.patch(fx.userId, {
+			email: "admin@example.com",
+			emailVerified: true,
+		})
+	);
+	return fx;
+};
+describe("demo submissions", () => {
+	test("only the verified admin may submit or retry, even with an old session", async () => {
+		const { t, user, userId } = await setupAdmin();
+		await expect(t.mutation(api.submissions.submit, jbc)).rejects.toThrow(
+			"Sign in required"
+		);
+		stubDeadShop();
+		const result = await user.mutation(api.submissions.submit, jbc);
+		if (result.status !== "submitted") {
+			throw new Error(result.status);
+		}
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		await t.run((ctx) => ctx.db.patch(userId, { emailVerified: false }));
+		await expect(user.mutation(api.submissions.submit, jbc)).rejects.toThrow(
+			"Unknown user"
+		);
+		await t.run((ctx) => ctx.db.patch(userId, { emailVerified: true }));
+		vi.stubEnv("DEMO_PRESENTER", "someone-else@example.com");
+		await expect(
+			user.mutation(api.submissions.retry, { roasterId: result.roasterId })
+		).rejects.toThrow("Unknown user");
+		expect(await user.query(api.submissions.mine)).toEqual([]);
+	});
+
+	test("a retry can add and watch a seventh shop, visible on the homepage and in refreshes", async () => {
+		const { t, user, userId } = await setupAdmin();
+		await t.mutation(internal.seed.seedCuratedRoasters);
+		await t.run(async (ctx) => {
+			const shops = await ctx.db.query("roasters").collect();
+			await Promise.all(
+				shops.map((shop) => ctx.db.patch(shop._id, { status: "active" }))
+			);
+		});
+		stubDeadShop();
+		const result = await user.mutation(api.submissions.submit, jbc);
+		if (result.status !== "submitted") {
+			throw new Error(result.status);
+		}
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(await t.query(api.roasters.listActive)).toHaveLength(6);
+		await expect(user.mutation(api.submissions.submit, jbc)).rejects.toThrow(
+			"first successful check"
+		);
+		stubWooShop();
+		expect(
+			await user.mutation(api.submissions.retry, {
+				roasterId: result.roasterId,
+			})
+		).toEqual({ status: "started" });
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(await t.query(api.roasters.listActive)).toHaveLength(7);
+		expect(await t.query(api.feed.demoCatalog)).toMatchObject([
+			{ roasterName: jbc.name, productName: "Daniso Horsa Natural" },
+		]);
+		expect(await t.run((ctx) => ctx.db.query("watches").first())).toMatchObject(
+			{ roasterId: result.roasterId, userId }
+		);
+		vi.setSystemTime(T0 + 11 * 60_000);
+		expect(await user.mutation(api.seed.refreshAsPresenter)).toBe(7);
+	});
+
+	test("a submission and retry share the 24 checks with refreshes and leave no extra rows when exhausted", async () => {
+		const { t, user } = await setupAdmin();
+		await t.run((ctx) => reserveDemoChecks(ctx, 22));
+		stubDeadShop();
+		const result = await user.mutation(api.submissions.submit, jbc);
+		if (result.status !== "submitted") {
+			throw new Error(result.status);
+		}
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		const args = { roasterId: result.roasterId };
+		expect(await user.mutation(api.submissions.retry, args)).toEqual({
+			status: "started",
+		});
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		await expect(user.mutation(api.submissions.retry, args)).rejects.toThrow(
+			"daily limit"
+		);
+		await expect(
+			user.mutation(api.submissions.submit, { ...jbc, url: "another.example" })
+		).rejects.toThrow("daily limit");
+		expect(await user.query(api.submissions.mine)).toHaveLength(1);
 	});
 });
